@@ -542,14 +542,93 @@ function polygon(points,color,stroke) {
   }
 }
 
-function diamond(x,y,color) {
-  const p=iso(x,y);
-  polygon([
-    {x:p.x,y:p.y},
-    {x:p.x+tileW/2,y:p.y+tileH/2},
-    {x:p.x,y:p.y+tileH},
-    {x:p.x-tileW/2,y:p.y+tileH/2}
-  ],color,"#78a875");
+function drawField() {
+  const edge=[];
+  const last=mapSize-.5;
+  for(let i=0;i<=mapSize;i++) {
+    const t=i/mapSize;
+    const wobble=Math.sin(i*2.7)*5+Math.sin(i*5.1)*2;
+    edge.push({...iso(-.5+t*mapSize,-.5),y:iso(-.5+t*mapSize,-.5).y-wobble});
+  }
+  for(let i=0;i<=mapSize;i++) {
+    const t=i/mapSize;
+    const wobble=Math.sin((i+4)*2.1)*5+Math.sin(i*4.3)*2;
+    edge.push({...iso(last,-.5+t*mapSize),x:iso(last,-.5+t*mapSize).x+wobble});
+  }
+  for(let i=0;i<=mapSize;i++) {
+    const t=i/mapSize;
+    const wobble=Math.sin((i+8)*2.4)*5+Math.sin(i*5.7)*2;
+    edge.push({...iso(last-t*mapSize,last),y:iso(last-t*mapSize,last).y+wobble});
+  }
+  for(let i=0;i<=mapSize;i++) {
+    const t=i/mapSize;
+    const wobble=Math.sin((i+2)*2.3)*5+Math.sin(i*4.7)*2;
+    edge.push({...iso(-.5,last-t*mapSize),x:iso(-.5,last-t*mapSize).x-wobble});
+  }
+
+  polygon(edge,"#85b876");
+  ctx.beginPath();
+  edge.forEach((point,index)=>index?ctx.lineTo(point.x,point.y):ctx.moveTo(point.x,point.y));
+  ctx.closePath();
+  ctx.strokeStyle="#6a9c67";
+  ctx.lineWidth=5;
+  ctx.stroke();
+  ctx.strokeStyle="#bdad76";
+  ctx.lineWidth=2;
+  ctx.stroke();
+}
+
+function drawTerrainSpeckles() {
+  let seed=81421;
+  const random=()=>{
+    seed=(seed*1664525+1013904223)>>>0;
+    return seed/4294967296;
+  };
+  const greens=["#6da45e","#75aa61","#a0c77a","#b6cf80","#558c54"];
+  for(let i=0;i<390;i++) {
+    const x=random()*(mapSize-1);
+    const y=random()*(mapSize-1);
+    const p=iso(x,y);
+    const sx=Math.round(p.x+(random()-.5)*28);
+    const sy=Math.round(p.y+14+(random()-.5)*10);
+    const kind=random();
+    if(kind<.67) {
+      const tint=greens[Math.floor(random()*greens.length)];
+      pxRect(sx,sy,random()>.7?4:2,2,tint);
+      pxRect(sx+2,sy-3,2,4,"#63974f");
+      if(random()>.5) pxRect(sx-3,sy-2,2,3,"#82b967");
+    }
+    else if(kind<.84) {
+      pxRect(sx,sy,3,3,"#d4c77c");
+      pxRect(sx-2,sy+2,2,2,"#f1df9b");
+      pxRect(sx+3,sy+2,2,2,"#f1df9b");
+      pxRect(sx+1,sy-2,2,2,"#fff0b2");
+    }
+    else {
+      pxRect(sx,sy,5,3,"#a3aa83");
+      pxRect(sx+2,sy-2,3,2,"#c0bd94");
+      pxRect(sx+1,sy+3,4,1,"#838f70");
+    }
+  }
+}
+
+function drawLockedParcels() {
+  for(let row=0;row<3;row++) {
+    for(let column=0;column<3;column++) {
+      const id=row*3+column;
+      if(expandedPlots.includes(id)) continue;
+      const center=iso(column*5+2,row*5+2);
+      ctx.fillStyle="#0004";
+      ctx.beginPath();
+      ctx.ellipse(center.x,center.y+15,9,3,0,0,Math.PI*2);
+      ctx.fill();
+      pxRect(center.x-4,center.y+6,8,8,"#e5bf61");
+      pxRect(center.x-2,center.y+9,4,4,"#725c35");
+      ctx.strokeStyle="#725c35";
+      ctx.lineWidth=2;
+      ctx.strokeRect(center.x-3,center.y+1,6,6);
+    }
+  }
 }
 
 function pxRect(x,y,w,h,color) {
@@ -559,27 +638,23 @@ function pxRect(x,y,w,h,color) {
 
 function drawTileDetails(x,y,tilled,now) {
   const p=iso(x,y);
-  if(tilled) {
-    pxRect(p.x-20,p.y+20,40,3,"#7d6347");
-    pxRect(p.x-15,p.y+17,30,2,"#b69468");
-    pxRect(p.x-7,p.y+25,14,2,"#7d6347");
-    pxRect(p.x-25,p.y+29,10,2,"#b69468");
-  }
-  else {
-    const seed=(x*29+y*47)%11;
-    if(seed===1||seed===5||seed===8) {
-      pxRect(p.x-5+(seed%3)*3,p.y+21,3,5,"#719b52");
-      pxRect(p.x-4+(seed%3)*3,p.y+19,2,3,"#568445");
-    }
-    if(seed===3||seed===7) {
-      pxRect(p.x+(seed%4)*4,p.y+27,5,2,"#b0cf72");
-    }
-  }
-
-  if((x*13+y*7)%29===0) {
-    pxRect(p.x-21,p.y+22,7,4,"#4f8c50");
-    pxRect(p.x-18,p.y+18,3,6,"#77a95c");
-  }
+  if(!tilled) return;
+  ctx.fillStyle="#0002";
+  ctx.beginPath();
+  ctx.ellipse(p.x,p.y+21,24,9,0,0,Math.PI*2);
+  ctx.fill();
+  polygon([
+    {x:p.x-22,y:p.y+19},
+    {x:p.x-15,y:p.y+14},
+    {x:p.x+9,y:p.y+13},
+    {x:p.x+23,y:p.y+18},
+    {x:p.x+14,y:p.y+26},
+    {x:p.x-12,y:p.y+27}
+  ],"#98734f");
+  pxRect(p.x-13,p.y+17,20,2,"#b18c60");
+  pxRect(p.x-8,p.y+22,22,2,"#795b40");
+  pxRect(p.x-18,p.y+24,8,2,"#b18c60");
+  pxRect(p.x+12,p.y+15,6,2,"#b18c60");
 }
 
 function label(s,x,y,size=11) {
@@ -785,30 +860,14 @@ function draw(now=performance.now()) {
   lastFrame=now;
   updateAnimals(dt);
   ctx.clearRect(0,0,W,H);
+  drawField();
+  drawTerrainSpeckles();
 
   for(let y=0;y<mapSize;y++) {
     for(let x=0;x<mapSize;x++) {
       const t=map[y][x];
 
-      diamond(
-        x,y,
-        t.type==="tilled"
-          ? "#9e805e"
-          : (x+y)%2 ? "#8fbe83" : "#98c98b"
-      );
       drawTileDetails(x,y,t.type==="tilled",now);
-      if(!plotIsUnlocked(x,y)) {
-        const tilePoint=iso(x,y);
-        polygon([
-          {x:tilePoint.x,y:tilePoint.y},
-          {x:tilePoint.x+tileW/2,y:tilePoint.y+tileH/2},
-          {x:tilePoint.x,y:tilePoint.y+tileH},
-          {x:tilePoint.x-tileW/2,y:tilePoint.y+tileH/2}
-        ],"rgba(35,55,57,.48)");
-        if(x%5===2&&y%5===2) {
-          label("🔒",tilePoint.x,tilePoint.y+21,14);
-        }
-      }
 
       const p=iso(x,y);
 
@@ -855,16 +914,15 @@ function draw(now=performance.now()) {
     }
   }
 
+  drawLockedParcels();
   const p=iso(selected.x,selected.y);
-  ctx.strokeStyle="#fff3a1";
-  ctx.lineWidth=3;
+  ctx.strokeStyle="#fff3a1dd";
+  ctx.lineWidth=2;
+  ctx.setLineDash([3,3]);
   ctx.beginPath();
-  ctx.moveTo(p.x,p.y);
-  ctx.lineTo(p.x+tileW/2,p.y+tileH/2);
-  ctx.lineTo(p.x,p.y+tileH);
-  ctx.lineTo(p.x-tileW/2,p.y+tileH/2);
-  ctx.closePath();
+  ctx.ellipse(p.x,p.y+18,17,7,0,0,Math.PI*2);
   ctx.stroke();
+  ctx.setLineDash([]);
 
   const entities=[];
   trees.forEach(t=>entities.push({depth:t[0]+t[1],draw:()=>drawTree(t[0],t[1])}));
