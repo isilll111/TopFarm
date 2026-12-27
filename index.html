@@ -86,26 +86,113 @@ canvas {
 }
 #clock .skyIcon {
   display:block;
-  height:24px;
-  font-size:22px;
-  line-height:24px;
-  filter:drop-shadow(0 1px 0 #fff);
+  width:28px;
+  height:28px;
+  margin:0 auto 2px;
+  image-rendering:pixelated;
 }
 .skyMark {
   position:absolute;
   z-index:2;
-  width:18px;
-  height:18px;
+  width:26px;
+  height:26px;
   display:grid;
   place-items:center;
-  font-size:15px;
-  line-height:1;
-  text-shadow:0 1px 2px #fff;
 }
-.skyMark.sunrise { left:50%; top:-1px; transform:translateX(-50%); }
-.skyMark.sun { right:1px; top:50%; transform:translateY(-50%); }
-.skyMark.sunset { left:50%; bottom:-1px; transform:translateX(-50%); }
-.skyMark.moon { left:1px; top:50%; transform:translateY(-50%); }
+.skyMark.sunrise { left:50%; top:-5px; transform:translateX(-50%); }
+.skyMark.sun { right:-5px; top:50%; transform:translateY(-50%); }
+.skyMark.sunset { left:50%; bottom:-5px; transform:translateX(-50%); }
+.skyMark.moon { left:-5px; top:50%; transform:translateY(-50%); }
+.pixelIcon {
+  position:relative;
+  display:block;
+  width:26px;
+  height:26px;
+}
+.pixelSun::before {
+  content:"";
+  position:absolute;
+  left:9px;
+  top:9px;
+  width:8px;
+  height:8px;
+  background:#f5c34b;
+  box-shadow:
+    -5px 0 0 #f5c34b,5px 0 0 #f5c34b,
+    0 -5px 0 #f5c34b,0 5px 0 #f5c34b,
+    -4px -4px 0 #d88b3d,4px -4px 0 #d88b3d,
+    -4px 4px 0 #d88b3d,4px 4px 0 #d88b3d;
+}
+.pixelSun::after {
+  content:"";
+  position:absolute;
+  left:4px;
+  bottom:2px;
+  width:18px;
+  height:3px;
+  background:#4f7f72;
+  box-shadow:0 -3px 0 #b5c66b;
+}
+.pixelSunrise::before {
+  content:"";
+  position:absolute;
+  left:9px;
+  bottom:7px;
+  width:8px;
+  height:8px;
+  background:#f2a94b;
+  box-shadow:-5px 0 0 #f5c34b,5px 0 0 #f5c34b,0 -5px 0 #f7d76c;
+}
+.pixelSunrise::after {
+  content:"";
+  position:absolute;
+  left:3px;
+  bottom:3px;
+  width:20px;
+  height:3px;
+  background:#7c6b48;
+  box-shadow:-3px 0 0 #5f8e66,5px -3px 0 #9ec06c;
+}
+.pixelSunset::before {
+  content:"";
+  position:absolute;
+  left:9px;
+  bottom:8px;
+  width:8px;
+  height:8px;
+  background:#df7950;
+  box-shadow:-5px 0 0 #ef9b5a,5px 0 0 #ef9b5a,0 -5px 0 #f1c16c;
+}
+.pixelSunset::after {
+  content:"";
+  position:absolute;
+  left:3px;
+  bottom:3px;
+  width:20px;
+  height:3px;
+  background:#5f4c43;
+  box-shadow:-2px -3px 0 #786052,8px -3px 0 #786052;
+}
+.pixelMoon::before {
+  content:"";
+  position:absolute;
+  left:5px;
+  top:4px;
+  width:15px;
+  height:15px;
+  background:#f4edca;
+  box-shadow:-3px 0 0 #d1ca9b,3px 0 0 #d1ca9b,0 -3px 0 #fff4c9,0 3px 0 #d1ca9b;
+}
+.pixelMoon::after {
+  content:"";
+  position:absolute;
+  left:11px;
+  top:2px;
+  width:10px;
+  height:16px;
+  background:#27334b;
+  box-shadow:-2px 2px 0 #27334b;
+}
 #clockMarker {
   position:absolute;
   left:calc(50% - 4px);
@@ -363,11 +450,11 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   <div class="panel" id="day">☀️ 1. Gün</div>
   <div class="panel" id="clock" aria-label="Gündüz döngüsü">
     <span id="clockMarker"></span>
-    <span class="skyMark sunrise" aria-label="Gün doğumu">🌅</span>
-    <span class="skyMark sun" aria-label="Gündüz">☀️</span>
-    <span class="skyMark sunset" aria-label="Gün batımı">🌇</span>
-    <span class="skyMark moon" aria-label="Gece">🌙</span>
-    <span class="skyText"><span class="skyIcon" id="skyIcon">🌅</span><span class="skyTime" id="clockTime">06:00</span></span>
+    <span class="skyMark sunrise" aria-label="Gün doğumu"><span class="pixelIcon pixelSunrise"></span></span>
+    <span class="skyMark sun" aria-label="Gündüz"><span class="pixelIcon pixelSun"></span></span>
+    <span class="skyMark sunset" aria-label="Gün batımı"><span class="pixelIcon pixelSunset"></span></span>
+    <span class="skyMark moon" aria-label="Gece"><span class="pixelIcon pixelMoon"></span></span>
+    <span class="skyText"><span class="skyIcon" id="skyIcon"><span class="pixelIcon pixelSunrise"></span></span><span class="skyTime" id="clockTime">06:00</span></span>
   </div>
   <div class="panel" id="energy">⚡ 100</div>
 </div>
@@ -1367,42 +1454,42 @@ function updateClockUI() {
   const night=cycleTime>=DAY_LENGTH&&cycleTime<dawnStart;
   let minutes;
   let phase;
-  let skyIcon="🌅";
+  let skyIcon="pixelSunrise";
   if(cycleTime<18) {
     minutes=360+Math.floor(cycleTime/90*840);
     phase="Gün doğumu";
-    skyIcon="🌅";
+    skyIcon="pixelSunrise";
   }
   else if(cycleTime<54) {
     minutes=360+Math.floor(cycleTime/90*840);
     phase="Sabah";
-    skyIcon="☀️";
+    skyIcon="pixelSun";
   }
   else if(cycleTime<78) {
     minutes=360+Math.floor(cycleTime/90*840);
     phase="Öğlen";
-    skyIcon="☀️";
+    skyIcon="pixelSun";
   }
   else if(cycleTime<90) {
     minutes=360+Math.floor(cycleTime/90*840);
     phase="Gün batımı";
-    skyIcon="🌇";
+    skyIcon="pixelSunset";
   }
   else if(cycleTime<98) {
     minutes=1200+Math.floor((cycleTime-90)/8*510);
     phase="Akşam";
-    skyIcon="🌙";
+    skyIcon="pixelMoon";
   }
   else {
     minutes=270+Math.floor((cycleTime-98)/12*90);
     phase="Şafak";
-    skyIcon="🌅";
+    skyIcon="pixelSunrise";
   }
   if(minutes>=1440) minutes-=1440;
   const hour=Math.floor(minutes/60)%24;
   const minute=minutes%60;
   document.getElementById("clock").setAttribute("aria-label",`${phase}, ${String(hour).padStart(2,"0")}:${String(minute).padStart(2,"0")}`);
-  document.getElementById("skyIcon").textContent=skyIcon;
+  document.getElementById("skyIcon").innerHTML=`<span class="pixelIcon ${skyIcon}"></span>`;
   document.getElementById("clockTime").textContent=`${String(hour).padStart(2,"0")}:${String(minute).padStart(2,"0")}`;
   const compassAngle=(cycleTime/(DAY_LENGTH+NIGHT_LENGTH))*360;
   document.getElementById("clockMarker").style.transform=`rotate(${compassAngle}deg)`;
