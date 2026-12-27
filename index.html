@@ -2,11 +2,12 @@
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <link rel="icon" href="data:,">
 <title>Kıyı Çiftliği</title>
 <style>
 * { box-sizing: border-box; }
+html, body { touch-action: manipulation; }
 body {
   margin: 0;
   overflow: hidden;
@@ -24,7 +25,7 @@ canvas {
   display: block;
   width: 100vw;
   height: 100dvh;
-  touch-action: none;
+  touch-action: manipulation;
   image-rendering: pixelated;
 }
 #ui {
@@ -66,6 +67,7 @@ button {
   font-size: 14px;
   min-height: 44px;
   cursor: pointer;
+  touch-action: manipulation;
 }
 button:focus-visible, select:focus-visible, input:focus-visible {
   outline: 3px solid #337c72;
