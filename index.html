@@ -98,6 +98,62 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   font-size: 11px;
   max-width: 210px;
 }
+#hotbar {
+  position: fixed;
+  left: 50%;
+  bottom: 12px;
+  display: flex;
+  gap: 5px;
+  max-width: min(720px, calc(100vw - 24px));
+  padding: 6px;
+  overflow-x: auto;
+  transform: translateX(-50%);
+  border: 2px solid #fff;
+  border-radius: 14px;
+  background: #254b50dc;
+  box-shadow: 0 3px 8px #173b3d55;
+  scrollbar-width: thin;
+  touch-action: pan-x;
+  z-index: 2;
+}
+.hotbarSlot {
+  position: relative;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  min-height: 48px;
+  padding: 3px;
+  border: 2px solid #d5dccb;
+  border-radius: 9px;
+  background: #fff8e8;
+  font-size: 23px;
+  line-height: 1;
+}
+.hotbarSlot[aria-pressed="true"] {
+  border-color: #ffe083;
+  background: #fff0bd;
+  box-shadow: 0 0 0 2px #e3a735;
+}
+.hotbarSlot:disabled { opacity: .48; cursor: default; }
+.hotbarKey {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  color: #48665e;
+  font-size: 10px;
+  line-height: 1;
+}
+.hotbarCount {
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
+  padding: 1px 3px;
+  border-radius: 5px;
+  background: #254b50;
+  color: white;
+  font-size: 10px;
+  line-height: 1.15;
+}
 #stick {
   display: none;
   position: fixed;
@@ -190,9 +246,11 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 @media(max-width:600px) {
   #ui { right: 7px; left: 7px; top: 7px; gap: 4px; }
   .panel { padding: 6px 8px; font-size: 11px; }
-  #buttons { right: 8px; bottom: 8px; gap: 5px; }
+  #buttons { right: 8px; bottom: 90px; gap: 5px; }
   #buttons button { padding: 8px 10px; font-size: 12px; }
-  #help { font-size: 10px; max-width: 128px; }
+  #hotbar { bottom: 8px; gap: 4px; padding: 5px; }
+  .hotbarSlot { flex-basis: 42px; width: 42px; height: 44px; min-height: 44px; }
+  #help { bottom: 205px; font-size: 10px; max-width: 128px; }
   #stick { left: 10px; bottom: 90px; width: 100px; height: 100px; }
   #knob { left: 28px; top: 28px; }
   #menuOverlay { padding: 8px; }
@@ -222,6 +280,8 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 
 <div id="message"></div>
 
+<div id="hotbar" role="toolbar" aria-label="Envanter hızlı erişim çubuğu"></div>
+
 <div id="stick">
   <div id="knob"></div>
 </div>
@@ -236,6 +296,7 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 <div id="help">
   <b>Kontroller</b><br>
   Bilgisayar: WASD / yön tuşları.<br>
+  Envanter: 1–9 tuşları veya slota dokun.<br>
   iPad: Joystick ve dokunma.<br>
   İşlem: Toprak, ekim, hasat, hayvan bakımı.
 </div>
@@ -284,6 +345,14 @@ const CROPS = {
   strawberry:{name:"Çilek",icon:"🍓",seedPrice:75,sellPrice:190,growth:3,yieldMin:2,yieldMax:4,seasons:["İlkbahar","Yaz"]},
   pumpkin:{name:"Kabak",icon:"🎃",seedPrice:100,sellPrice:280,growth:4,yieldMin:2,yieldMax:3,seasons:["Yaz","Sonbahar"]}
 };
+const HOTBAR_ITEMS=[
+  ...Object.entries(CROPS).map(([id,crop])=>({id:`seed:${id}`,type:"seed",itemId:id,label:`${crop.name} tohumu`,icon:crop.icon})),
+  {id:"feed",type:"feed",label:"Hayvan yemi",icon:"🌾"},
+  ...Object.entries(CROPS).map(([id,crop])=>({id:`produce:${id}`,type:"produce",itemId:id,label:crop.name,icon:crop.icon})),
+  {id:"produce:egg",type:"produce",itemId:"egg",label:"Yumurta",icon:"🥚"},
+  {id:"produce:milk",type:"produce",itemId:"milk",label:"Süt",icon:"🥛"},
+  {id:"produce:wool",type:"produce",itemId:"wool",label:"Yün",icon:"🧶"}
+];
 const SEASONS=["İlkbahar","Yaz","Sonbahar","Kış"];
 const STORAGE_KEY="kiyi-ciftligi-save-v2";
 const DAY_LENGTH=90;
@@ -296,6 +365,7 @@ let stock={
   feed:8
 };
 let selectedCrop="turnip";
+let selectedHotbarItem="seed:turnip";
 let expandedPlots=[];
 let buildingLevel=1;
 let weather="Güneşli";
@@ -451,7 +521,7 @@ function newMarketOrder() {
 function saveGame() {
   const data={
     version:2,day,cycleTime,money,energy,map,player:{x:player.x,y:player.y},
-    stock,selectedCrop,expandedPlots,buildingLevel,weather,activeOrder,orderCompletedToday,
+    stock,selectedCrop,selectedHotbarItem,expandedPlots,buildingLevel,weather,activeOrder,orderCompletedToday,
     dailyStats,lifetime,quests,achievements,welcomeSeen,tutorialSeen,
     animals:animals.map(({id,kind,name,x,y,targetX,targetY,phase,pause,happiness,fedDay,ready})=>({id,kind,name,x,y,targetX,targetY,phase,pause,happiness,fedDay,ready})),
     settings:{audioEnabled,reducedMotion}
@@ -499,6 +569,8 @@ function loadGame() {
       stock.feed=Math.max(0,Number(data.stock.feed)||0);
     }
     if(CROPS[data.selectedCrop]) selectedCrop=data.selectedCrop;
+    selectedHotbarItem=HOTBAR_ITEMS.some(item=>item.id===data.selectedHotbarItem)
+      ?data.selectedHotbarItem:`seed:${selectedCrop}`;
     if(Array.isArray(data.expandedPlots)) expandedPlots=[...new Set(data.expandedPlots.filter(id=>Number.isInteger(id)&&id>=0&&id<9))];
     buildingLevel=Number.isInteger(data.buildingLevel)?Math.max(1,Math.min(5,data.buildingLevel)):1;
     weather=["Güneşli","Yağmurlu","Bulutlu"].includes(data.weather)?data.weather:"Güneşli";
@@ -1088,6 +1160,37 @@ function toast(s) {
   toast.timer=setTimeout(()=>el.style.opacity=0,1800);
 }
 
+function hotbarItemCount(item) {
+  if(item.type==="seed") return stock.seeds[item.itemId]||0;
+  if(item.type==="produce") return stock.produce[item.itemId]||0;
+  if(item.type==="feed") return stock.feed;
+  return 0;
+}
+
+function renderHotbar() {
+  const hotbar=document.getElementById("hotbar");
+  const focusedIndex=document.activeElement?.dataset.hotbarIndex;
+  hotbar.innerHTML=HOTBAR_ITEMS.map((item,index)=>{
+    const count=hotbarItemCount(item);
+    const empty=count<=0;
+    const shortcut=index<9?`<span class="hotbarKey">${index+1}</span>`:"";
+    return `<button class="hotbarSlot" type="button" data-hotbar-index="${index}" aria-label="${item.label}, ${count} adet${empty?", boş slot":""}" aria-pressed="${selectedHotbarItem===item.id}" title="${item.label} · ${count}"${empty?" disabled":""}>
+      ${shortcut}<span aria-hidden="true">${item.icon}</span><span class="hotbarCount">${count}</span>
+    </button>`;
+  }).join("");
+  if(focusedIndex!==undefined) hotbar.querySelector(`[data-hotbar-index="${focusedIndex}"]:not(:disabled)`)?.focus({preventScroll:true});
+}
+
+function selectHotbarSlot(index) {
+  const item=HOTBAR_ITEMS[index];
+  if(!item||hotbarItemCount(item)<=0) return;
+  selectedHotbarItem=item.id;
+  if(item.type==="seed") selectedCrop=item.itemId;
+  renderHotbar();
+  saveGame();
+  toast(`${item.label} seçildi.`);
+}
+
 function updateUI() {
   document.getElementById("money").textContent=
     "💰 "+money.toLocaleString("tr-TR")+" TL";
@@ -1095,6 +1198,7 @@ function updateUI() {
   document.getElementById("energy").textContent="⚡ "+energy;
   document.getElementById("soundToggle").textContent=audioEnabled?"🔊 Ses":"🔇 Ses";
   document.body.classList.toggle("reduce-motion",reducedMotion);
+  renderHotbar();
   updateClockUI();
 }
 
@@ -1281,6 +1385,10 @@ function action() {
     toast("🪴 Toprak hazırlandı. Tohum seçip tekrar işlem yap.");
   }
   else {
+    if(HOTBAR_ITEMS.find(item=>item.id===selectedHotbarItem)?.type!=="seed") {
+      toast("Ekim yapmak için alttaki envanterden bir tohum seç.");
+      return;
+    }
     const crop=CROPS[selectedCrop];
     if(!crop) return;
     if((stock.seeds[selectedCrop]||0)<1) {
@@ -1410,7 +1518,7 @@ const tutorialPages=[
   {
     icon:"🌱",
     title:"Ekin yetiştir",
-    text:"Boş bir arazi seçip İşlem’e basarak toprağı sür. Çanta’dan bir tohum seç, sürülmüş toprağa tekrar İşlem yaparak ek. Birkaç oyun günü bekle, olgunlaşınca İşlem’le hasat et. Her bitki en az 2 ürün verir."
+    text:"Boş bir arazi seçip İşlem’e basarak toprağı sür. Alttaki envanterden tohuma dokun veya 1–4 tuşlarıyla seç; sürülmüş toprağa tekrar İşlem yaparak ek. Birkaç oyun günü bekle, olgunlaşınca İşlem’le hasat et. Her bitki en az 2 ürün verir."
   },
   {
     icon:"🐔",
@@ -1589,7 +1697,10 @@ function handleMenuAction(actionName,id) {
   if(actionName==="save") { saveGame(); toast("Çiftlik kaydedildi."); renderMenu("settings"); return; }
   if(actionName==="set-crop"&&CROPS[id]) {
     selectedCrop=id;
+    selectedHotbarItem=`seed:${id}`;
     toast(`${CROPS[id].name} ekilecek tohum olarak seçildi.`);
+    updateUI();
+    saveGame();
     renderMenu("inventory");
     return;
   }
@@ -1677,6 +1788,10 @@ function handleMenuAction(actionName,id) {
 }
 
 document.getElementById("menuButton").addEventListener("click",()=>openMenu());
+document.getElementById("hotbar").addEventListener("click",event=>{
+  const button=event.target.closest("button[data-hotbar-index]");
+  if(button) selectHotbarSlot(Number(button.dataset.hotbarIndex));
+});
 document.getElementById("menuActions").addEventListener("click",event=>{
   const button=event.target.closest("button[data-action]");
   if(button) handleMenuAction(button.dataset.action,button.dataset.id);
@@ -1739,6 +1854,12 @@ addEventListener("keydown",e=>{
   if(e.key==="Escape") {
     if(document.getElementById("menuOverlay").classList.contains("open")) closeMenu();
     else openMenu();
+    e.preventDefault();
+    return;
+  }
+  if(e.target instanceof HTMLElement&&["INPUT","SELECT","TEXTAREA"].includes(e.target.tagName)) return;
+  if(!document.getElementById("menuOverlay").classList.contains("open")&&!e.repeat&&/^[1-9]$/.test(e.key)) {
+    selectHotbarSlot(Number(e.key)-1);
     e.preventDefault();
     return;
   }
