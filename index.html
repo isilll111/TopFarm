@@ -12,7 +12,7 @@ body {
   margin: 0;
   overflow: hidden;
   font-family: system-ui, sans-serif;
-  background: #b9dfd8;
+  background: #77aeb3;
   color: #254b50;
 }
 body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after {
@@ -89,14 +89,7 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   pointer-events: none;
 }
 #help {
-  position: fixed;
-  left: 10px;
-  bottom: 12px;
-  background: #fff8e8;
-  border-radius: 12px;
-  padding: 9px;
-  font-size: 11px;
-  max-width: 210px;
+  display: none;
 }
 #hotbar {
   position: fixed;
@@ -178,7 +171,6 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 }
 @media(pointer:coarse) {
   #stick { display: block; }
-  #help { bottom: 10px; max-width: 140px; }
 }
 #menuOverlay {
   position: fixed;
@@ -241,6 +233,28 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   background: #dce8cb;
   font-size: 12px;
 }
+.characterCreator {
+  display: grid;
+  grid-template-columns: repeat(4,minmax(72px,1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.characterCreator p { grid-column: 1/-1; margin: 0; }
+.characterCreator button {
+  display: grid;
+  place-items: center;
+  min-height: 82px;
+  padding: 8px 5px;
+  border: 2px solid #d6dfc4;
+  background: #f5f2df;
+  font-size: 38px;
+}
+.characterCreator button[aria-pressed="true"] {
+  border-color: #e3a735;
+  background: #fff0bd;
+  box-shadow: 0 0 0 2px #e3a735;
+}
+.characterCreator small { font-size: 11px; }
 #help { z-index: 1; }
 #buttons { z-index: 2; }
 @media(max-width:600px) {
@@ -263,6 +277,7 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   .menuCard button { max-width: 118px; padding: 9px; font-size: 12px; }
   .menuTabs { gap: 5px; }
   .menuTabs button { flex: 1 1 68px; padding: 9px 7px; font-size: 12px; }
+  .characterCreator { grid-template-columns: repeat(2,minmax(72px,1fr)); }
 }
 </style>
 </head>
@@ -348,6 +363,7 @@ const CROPS = {
 const HOTBAR_ITEMS=[
   ...Object.entries(CROPS).map(([id,crop])=>({id:`seed:${id}`,type:"seed",itemId:id,label:`${crop.name} tohumu`,icon:crop.icon})),
   {id:"feed",type:"feed",label:"Hayvan yemi",icon:"🌾"},
+  {id:"straw",type:"straw",label:"Buğday otu (saman)",icon:"🌾"},
   {id:"produce:egg",type:"produce",itemId:"egg",label:"Yumurta",icon:"🥚"},
   {id:"produce:milk",type:"produce",itemId:"milk",label:"Süt",icon:"🥛"},
   {id:"produce:wool",type:"produce",itemId:"wool",label:"Yün",icon:"🧶"}
@@ -361,6 +377,7 @@ const DUSK_LENGTH=12;
 let stock={
   seeds:{turnip:5,wheat:4,strawberry:0,pumpkin:0},
   produce:{},
+  straw:0,
   feed:8
 };
 let selectedCrop="turnip";
@@ -389,7 +406,10 @@ const player = {
   moving:false,
   stepPhase:0,
   actionUntil:0,
-  target:null
+  target:null,
+  style:"classic",
+  gender:"female",
+  name:"Toprak"
 };
 
 let money = 10000;
@@ -397,6 +417,7 @@ let energy = 100;
 let day = 1;
 let cycleTime=0;
 let lastClockUpdate=0;
+let nightBlackRemaining=0;
 
 let selected = {x:7,y:8};
 let keys = {};
@@ -491,7 +512,7 @@ function inventoryCapacity() {
 function inventoryUsed() {
   return Object.values(stock.seeds).reduce((total,count)=>total+count,0)
     +Object.values(stock.produce).reduce((total,count)=>total+count,0)
-    +stock.feed;
+    +stock.feed+stock.straw;
 }
 
 function hasStorageSpace(amount=1) {
@@ -519,8 +540,9 @@ function newMarketOrder() {
 
 function saveGame() {
   const data={
-    version:2,day,cycleTime,money,energy,map,player:{x:player.x,y:player.y},
+    version:2,day,cycleTime,money,energy,map,
     stock,selectedCrop,selectedHotbarItem,expandedPlots,buildingLevel,weather,activeOrder,orderCompletedToday,
+    player:{x:player.x,y:player.y,style:player.style,gender:player.gender,name:"Toprak"},
     dailyStats,lifetime,quests,achievements,welcomeSeen,tutorialSeen,
     animals:animals.map(({id,kind,name,x,y,targetX,targetY,phase,pause,happiness,fedDay,ready})=>({id,kind,name,x,y,targetX,targetY,phase,pause,happiness,fedDay,ready})),
     settings:{audioEnabled,reducedMotion}
@@ -558,6 +580,9 @@ function loadGame() {
     if(data.player&&Number.isFinite(data.player.x)&&Number.isFinite(data.player.y)) {
       player.x=Math.max(0,Math.min(mapSize-1,data.player.x));
       player.y=Math.max(0,Math.min(mapSize-1,data.player.y));
+      if(["classic","ranger","farmer","adventure"].includes(data.player.style)) player.style=data.player.style;
+      if(["female","male"].includes(data.player.gender)) player.gender=data.player.gender;
+      player.name="Toprak";
     }
     if(data.stock&&data.stock.seeds&&data.stock.produce) {
       for(const id of Object.keys(CROPS)) {
@@ -566,6 +591,7 @@ function loadGame() {
       }
       for(const id of ["egg","milk","wool"]) stock.produce[id]=Math.max(0,Number(data.stock.produce[id])||0);
       stock.feed=Math.max(0,Number(data.stock.feed)||0);
+      stock.straw=Math.max(0,Number(data.stock.straw)||0);
     }
     if(CROPS[data.selectedCrop]) selectedCrop=data.selectedCrop;
     selectedHotbarItem=HOTBAR_ITEMS.some(item=>item.id===data.selectedHotbarItem)
@@ -642,30 +668,28 @@ function polygon(points,color,stroke) {
 }
 
 function drawField() {
-  const edge=[];
-  const last=mapSize-.5;
-  for(let i=0;i<=mapSize;i++) {
-    const t=i/mapSize;
-    const wobble=Math.sin(i*2.7)*5+Math.sin(i*5.1)*2;
-    edge.push({...iso(-.5+t*mapSize,-.5),y:iso(-.5+t*mapSize,-.5).y-wobble});
-  }
-  for(let i=0;i<=mapSize;i++) {
-    const t=i/mapSize;
-    const wobble=Math.sin((i+4)*2.1)*5+Math.sin(i*4.3)*2;
-    edge.push({...iso(last,-.5+t*mapSize),x:iso(last,-.5+t*mapSize).x+wobble});
-  }
-  for(let i=0;i<=mapSize;i++) {
-    const t=i/mapSize;
-    const wobble=Math.sin((i+8)*2.4)*5+Math.sin(i*5.7)*2;
-    edge.push({...iso(last-t*mapSize,last),y:iso(last-t*mapSize,last).y+wobble});
-  }
-  for(let i=0;i<=mapSize;i++) {
-    const t=i/mapSize;
-    const wobble=Math.sin((i+2)*2.3)*5+Math.sin(i*4.7)*2;
-    edge.push({...iso(-.5,last-t*mapSize),x:iso(-.5,last-t*mapSize).x-wobble});
+  ctx.fillStyle="#77aeb3";
+  ctx.fillRect(0,0,W,H);
+  for(let i=0;i<70;i++) {
+    const x=(i*137+35)%W;
+    const y=(i*89+21)%H;
+    ctx.fillStyle=i%3===0?"#91c3c5":"#669da3";
+    ctx.fillRect(Math.round(x),Math.round(y),i%5===0?5:2,1);
   }
 
-  polygon(edge,"#85b876");
+  const edge=[];
+  const steps=48;
+  for(let i=0;i<steps;i++) {
+    const angle=i/steps*Math.PI*2;
+    const rx=11.2+Math.sin(i*1.7)*.55+Math.sin(i*3.4)*.25;
+    const ry=9.7+Math.cos(i*2.1)*.45;
+    const x=7.5+Math.cos(angle)*rx;
+    const y=7.5+Math.sin(angle)*ry;
+    edge.push(iso(x,y));
+  }
+  polygon(edge,"#c9bd86");
+  const grassEdge=edge.map(point=>({x:point.x+(point.x-W/2)*.018,y:point.y+(point.y-H*.42)*.018}));
+  polygon(grassEdge,"#85b876");
   ctx.beginPath();
   edge.forEach((point,index)=>index?ctx.lineTo(point.x,point.y):ctx.moveTo(point.x,point.y));
   ctx.closePath();
@@ -941,6 +965,13 @@ function drawPlayer() {
   const facingWest=player.facing==="west"||player.facing==="northwest"||player.facing==="southwest";
   const facingNorth=player.facing==="north"||player.facing==="northeast"||player.facing==="northwest";
   const horizontal=facingEast?1:facingWest?-1:0;
+  const styles={
+    classic:{shirt:"#3f7182",trim:"#76a2aa",hair:"female"===player.gender?"#8a5a3c":"#6b4a32",skin:"#e2b184"},
+    ranger:{shirt:"#6d7e52",trim:"#98a86b",hair:"female"===player.gender?"#b26d45":"#3f342c",skin:"#dba77a"},
+    farmer:{shirt:"#9b7048",trim:"#d1b17a",hair:"#d0ad78",skin:"#efbd8c"},
+    adventure:{shirt:"#7a5b91",trim:"#b59ac5",hair:"#4b3a3a",skin:"#c99570"}
+  };
+  const style=styles[player.style]||styles.classic;
 
   pxRect(p.x-10,p.y+2,20,5,"#0003");
 
@@ -952,17 +983,17 @@ function drawPlayer() {
   pxRect(-5,10-Math.max(0,gait)*2,6,3,"#332e29");
   pxRect(3,10+Math.max(0,gait)*2,6,3,"#332e29");
 
-  pxRect(-9,-13,18,19,"#3f7182");
-  pxRect(-7,-16,14,6,"#76a2aa");
-  pxRect(-9,-10,4,13,"#315f70");
-  pxRect(5,-10,4,13,"#315f70");
-  pxRect(-3,-13,6,18,"#598d9a");
+  pxRect(-9,-13,18,19,style.shirt);
+  pxRect(-7,-16,14,6,style.trim);
+  pxRect(-9,-10,4,13,style.shirt);
+  pxRect(5,-10,4,13,style.shirt);
+  pxRect(-3,-13,6,18,style.trim);
   pxRect(-1,-10,2,14,"#b8d1c2");
 
-  pxRect(-8,-21,16,10,"#e2b184");
-  pxRect(-6,-24,12,5,"#e2b184");
-  pxRect(-9,-23,18,4,facingNorth?"#6b8fa1":"#557f91");
-  pxRect(-10,-20,20,3,"#557f91");
+  pxRect(-8,-21,16,10,style.skin);
+  pxRect(-6,-24,12,5,style.skin);
+  pxRect(-9,-23,18,4,style.hair);
+  pxRect(-10,-20,20,3,style.hair);
   pxRect(horizontal>0?5:horizontal<0?-7:-3,-20,3,3,"#4a3428");
   pxRect(horizontal>0?7:horizontal<0?-5:-1,-17,2,2,"#4a3428");
   pxRect(-10,-9+actionProgress*5,5,12-actionProgress*3,"#d99d66");
@@ -975,13 +1006,25 @@ function drawPlayer() {
 
 function drawNightOverlay() {
   const duskStart=DAY_LENGTH-DUSK_LENGTH;
+  if(nightBlackRemaining>0) {
+    ctx.fillStyle="#02040a";
+    ctx.fillRect(0,0,W,H);
+    return;
+  }
   if(cycleTime<=duskStart) return;
 
-  const darkness=Math.min(.72,((cycleTime-duskStart)/DUSK_LENGTH)*.72);
+  let darkness=Math.min(.72,((cycleTime-duskStart)/DUSK_LENGTH)*.72);
+  const dawnStart=DAY_LENGTH+NIGHT_LENGTH-DUSK_LENGTH;
+  if(cycleTime>=dawnStart) {
+    const dawnProgress=Math.min(1,(cycleTime-dawnStart)/DUSK_LENGTH);
+    darkness=.72*(1-dawnProgress);
+    ctx.fillStyle=`rgba(72,39,62,${.28*dawnProgress})`;
+    ctx.fillRect(0,0,W,H);
+  }
   ctx.fillStyle=`rgba(8,15,37,${darkness})`;
   ctx.fillRect(0,0,W,H);
 
-  const night=cycleTime>=DAY_LENGTH;
+  const night=cycleTime>=DAY_LENGTH&&cycleTime<dawnStart;
   if(night) {
     ctx.fillStyle="#fff0b8";
     for(let i=0;i<34;i++) {
@@ -997,6 +1040,16 @@ function drawNightOverlay() {
     ctx.fillStyle="#35405d";
     ctx.beginPath();
     ctx.arc(W*.82+6,H*.18-4,12,0,Math.PI*2);
+    ctx.fill();
+  }
+
+  if(cycleTime>=dawnStart&&!night) {
+    const dawnProgress=Math.min(1,(cycleTime-dawnStart)/DUSK_LENGTH);
+    const sunX=W*.18;
+    const sunY=H*.58-dawnProgress*H*.28;
+    ctx.fillStyle=`rgba(255,181,92,${.55*dawnProgress})`;
+    ctx.beginPath();
+    ctx.arc(sunX,sunY,18+dawnProgress*8,0,Math.PI*2);
     ctx.fill();
   }
 
@@ -1163,6 +1216,7 @@ function hotbarItemCount(item) {
   if(item.type==="seed") return stock.seeds[item.itemId]||0;
   if(item.type==="produce") return stock.produce[item.itemId]||0;
   if(item.type==="feed") return stock.feed;
+  if(item.type==="straw") return stock.straw;
   return 0;
 }
 
@@ -1321,15 +1375,16 @@ function interactAnimal(animal) {
     playCue("harvest");
     toast(`${animal.name} ürün verdi: ${productName(animal.product)}.`);
   }
-  else if(animal.fedDay!==day&&stock.feed>0) {
-    stock.feed--;
+  else if(animal.fedDay!==day&&(stock.feed>0||stock.straw>0)) {
+    if(stock.straw>0) stock.straw--;
+    else stock.feed--;
     animal.fedDay=day;
     animal.happiness=Math.min(100,animal.happiness+18);
     addQuestProgress("feed");
     toast(`${animal.name} beslendi. Mutluluk ${animal.happiness}%.`);
   }
   else {
-    toast(stock.feed===0?"Yem kalmadı; pazardan yem al.":"Bu hayvan bugün zaten beslendi.");
+    toast(stock.feed===0&&stock.straw===0?"Yem kalmadı; pazardan yem veya saman al.":"Bu hayvan bugün zaten beslendi.");
   }
   updateUI();
   saveGame();
@@ -1373,13 +1428,17 @@ function action() {
     const yieldCount=cropDetails.yieldMin
       +Math.floor(Math.random()*(cropDetails.yieldMax-cropDetails.yieldMin+1))
       +(buildingLevel>=3?1:0);
-    if(!hasStorageSpace(yieldCount)) {
+    const strawCount=crop==="wheat"?2+Math.floor(Math.random()*2):0;
+    if(!hasStorageSpace(yieldCount+strawCount)) {
       toast(`Çanta dolu (${inventoryUsed()}/${inventoryCapacity()}). Önce ürün sat veya ambarı yükselt.`);
       return;
     }
     t.crop=false;
     t.stage=0;
     stock.produce[crop]=(stock.produce[crop]||0)+yieldCount;
+    if(crop==="wheat") {
+      stock.straw=(stock.straw||0)+strawCount;
+    }
     energy=Math.max(0,energy-2);
     lifetime.harvested+=yieldCount;
     addQuestProgress("harvest",yieldCount);
@@ -1434,6 +1493,7 @@ function advanceDay() {
   const previousDay=day;
   day++;
   cycleTime=0;
+  nightBlackRemaining=0;
   lifetime.days++;
   energy=100;
   weather=["Güneşli","Güneşli","Bulutlu","Yağmurlu"][Math.floor(Math.random()*4)];
@@ -1473,6 +1533,7 @@ function advanceDay() {
 function beginNight() {
   if(cycleTime>=DAY_LENGTH) return;
   cycleTime=DAY_LENGTH;
+  nightBlackRemaining=3.5;
   updateClockUI();
   toast("Gece çöktü. Birazdan yeni gün başlayacak.");
   saveGame();
@@ -1480,7 +1541,10 @@ function beginNight() {
 
 function updateDayCycle(dt,now) {
   if(!paused) {
+    if(nightBlackRemaining>0) nightBlackRemaining=Math.max(0,nightBlackRemaining-dt);
+    const beforeNight=cycleTime;
     cycleTime+=dt;
+    if(beforeNight<DAY_LENGTH&&cycleTime>=DAY_LENGTH&&nightBlackRemaining===0) nightBlackRemaining=3.5;
     if(cycleTime>=DAY_LENGTH+NIGHT_LENGTH) {
       advanceDay();
     }
@@ -1547,9 +1611,19 @@ const tutorialPages=[
 function renderTutorial() {
   const page=tutorialPages[tutorialStep];
   document.getElementById("menuTitle").textContent="Çiftlik Rehberi";
+  const creator=tutorialStep===0?`
+    <div class="characterCreator" aria-label="Karakter seçimi">
+      <p><b>Karakterini seç</b> — Adın: <b>Toprak</b></p>
+      ${[
+        ["classic","👩🏻","Klasik kadın"],
+        ["ranger","👩🏽","Ranger kadın"],
+        ["farmer","👨🏻","Klasik erkek"],
+        ["adventure","👨🏽","Maceracı"]
+      ].map(([style,icon,label])=>`<button type="button" data-character="${style}" aria-pressed="${player.style===style}" title="${label}">${icon}<small>${label}</small></button>`).join("")}
+    </div>`:"";
   document.getElementById("menuContent").innerHTML=`
     <p><b>${page.icon} Adım ${tutorialStep+1} / ${tutorialPages.length}: ${page.title}</b></p>
-    <p>${page.text}</p>
+    <p>${page.text}</p>${creator}
     <div class="statusBadge" aria-live="polite">${tutorialPages.map((_,index)=>index===tutorialStep?"●":"○").join(" ")}</div>`;
   const back=tutorialStep>0?`<button data-action="tutorial-prev">← Geri</button>`:"";
   const forward=tutorialStep<tutorialPages.length-1
@@ -1568,8 +1642,8 @@ function renderMenu(tab="overview") {
     market:"Köy Siparişleri",animals:"Hayvanlar",quests:"Görevler ve Başarımlar",
     settings:"Ayarlar",help:"Nasıl Oynanır"
   })[tab]||"Çiftlik Menüsü";
-  const tabs=["overview","inventory","shop","market","animals","quests","settings","help"];
-  const labels={overview:"Menü",inventory:"Çanta",shop:"Pazar",market:"Sipariş",animals:"Hayvan",quests:"Görev",settings:"Ayarlar",help:"Yardım"};
+  const tabs=["overview","inventory","shop","market","animals","quests"];
+  const labels={overview:"Menü",inventory:"Çanta",shop:"Pazar",market:"Sipariş",animals:"Hayvan",quests:"Görev"};
   const tabMarkup=`<nav class="menuTabs" aria-label="Çiftlik bölümleri">${tabs.map(item=>`<button data-tab="${item}" aria-pressed="${item===tab}">${labels[item]}</button>`).join("")}</nav>`;
 
   if(tab==="inventory") {
@@ -1580,7 +1654,7 @@ function renderMenu(tab="overview") {
       const price=CROPS[id]?.sellPrice||({egg:85,milk:160,wool:210})[id];
       return card(`${CROPS[id]?.icon||({egg:"🥚",milk:"🥛",wool:"🧶"})[id]} ${productName(id)}`,`Stokta ${count} · Birim fiyat ${price} TL`,count?`Hepsini sat`:"",count?"sell":"",id);
     }).join("");
-    content.innerHTML=tabMarkup+`<p>Depo: <b>${inventoryUsed()}/${inventoryCapacity()}</b> · Yem: <b>${stock.feed}</b> · Seçili ekin: <b>${CROPS[selectedCrop].name}</b></p><h3>Tohumlar</h3>${seedCards}<h3>Ürünler</h3>${produceCards}`;
+    content.innerHTML=tabMarkup+`<p>Depo: <b>${inventoryUsed()}/${inventoryCapacity()}</b> · Yem: <b>${stock.feed}</b> · Saman: <b>${stock.straw||0}</b> · Seçili ekin: <b>${CROPS[selectedCrop].name}</b></p><h3>Tohumlar</h3>${seedCards}<h3>Ürünler</h3>${produceCards}${card("🌾 Buğday otu","Buğday hasadında çıkan saman; hayvanları beslemek için kullanılabilir.","","", "",`${stock.straw||0} adet`)}`;
   }
   else if(tab==="shop") {
     const seedCards=Object.entries(CROPS).map(([id,crop])=>card(`${crop.icon} ${crop.name} tohumu`,`Büyüme ${crop.growth} gün · Hasat ${crop.yieldMin}-${crop.yieldMax} adet · ${crop.seasons.join(", ")}`,`${crop.seedPrice} TL al`,"buy-seed",id)).join("");
@@ -1621,6 +1695,7 @@ function renderMenu(tab="overview") {
   }
   else if(tab==="settings") {
     content.innerHTML=tabMarkup+`
+      ${card("👤 Karakter · Toprak",`Görünüm: ${({classic:"Klasik kadın",ranger:"Ranger kadın",farmer:"Klasik erkek",adventure:"Maceracı"})[player.style]||"Klasik"}.`,"Karakter seç","character")}
       ${card("🔊 Ses efektleri","Adım, ekim ve hasat seslerini aç/kapat.",audioEnabled?"Kapat":"Aç","toggle-audio","",audioEnabled?"Açık":"Kapalı")}
       ${card("🌿 Hareket azaltma","Bitki salınımı, parçacıklar ve dekoratif hareketleri azaltır.",reducedMotion?"Kapat":"Aç","toggle-motion","",reducedMotion?"Açık":"Kapalı")}
       ${card("💾 Kayıt durumu",`Oyun bu cihazın tarayıcısına otomatik kaydedilir. Depo ${inventoryUsed()}/${inventoryCapacity()}.`,"Şimdi kaydet","save")}
@@ -1644,7 +1719,7 @@ function renderMenu(tab="overview") {
       ${card("🐔 Hayvanlarla ilgilen","Yem ver, mutlu tut ve ürünlerini topla.","Hayvanlar","animals")}
       ${card("🎯 Görevlerini izle","Günlük görevler ve kalıcı başarımlar.","Görevler","quests")}`;
   }
-  actions.innerHTML=`<button data-action="resume">Oyuna dön</button><button data-action="save">💾 Kaydet</button>`;
+  actions.innerHTML=`<button data-action="resume">Oyuna dön</button><button data-action="save">💾 Kaydet</button><button data-action="settings">Ayarlar</button><button data-action="help">Yardım</button>`;
 }
 
 function sellProduce(id) {
@@ -1682,6 +1757,11 @@ function purchaseSeed(id) {
 }
 
 function handleMenuAction(actionName,id) {
+  if(actionName==="character") {
+    tutorialStep=0;
+    renderTutorial();
+    return;
+  }
   if(actionName==="tutorial") {
     tutorialStep=0;
     renderTutorial();
@@ -1811,6 +1891,13 @@ document.getElementById("menuActions").addEventListener("click",event=>{
 document.getElementById("menuContent").addEventListener("click",event=>{
   const button=event.target.closest("button");
   if(!button) return;
+  if(button.dataset.character) {
+    player.style=button.dataset.character;
+    player.gender=["farmer","adventure"].includes(player.style)?"male":"female";
+    saveGame();
+    renderTutorial();
+    return;
+  }
   if(button.dataset.tab) renderMenu(button.dataset.tab);
   else if(button.dataset.action) handleMenuAction(button.dataset.action,button.dataset.id);
 });
