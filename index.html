@@ -25,7 +25,7 @@ canvas {
   display: block;
   width: 100vw;
   height: 100dvh;
-  touch-action: manipulation;
+  touch-action: none;
   image-rendering: pixelated;
 }
 #ui {
@@ -553,6 +553,7 @@ let joystick = {x:0,y:0};
 let audioEnabled = true;
 let audioContext = null;
 let lastStepTime = 0;
+const camera = {x:0,y:0};
 
 function ensureAudio() {
   if(!audioEnabled) return null;
@@ -785,8 +786,8 @@ const trees = [
 
 function iso(x,y) {
   return {
-    x:W/2+(x-y)*tileW/2,
-    y:H*.42+(x+y)*tileH/2
+    x:W/2+camera.x+(x-y)*tileW/2,
+    y:H*.42+camera.y+(x+y)*tileH/2
   };
 }
 
@@ -2287,8 +2288,8 @@ document.getElementById("soundToggle").onclick=()=>{
 };
 
 function screenToTile(px,py) {
-  const a=px-W/2;
-  const b=py-H*.42;
+  const a=px-W/2-camera.x;
+  const b=py-H*.42-camera.y;
 
   return {
     x:Math.round((a/(tileW/2)+b/(tileH/2))/2),
@@ -2296,7 +2297,33 @@ function screenToTile(px,py) {
   };
 }
 
+const mapPointers=new Map();
+let panGesture=null;
+
+function clampCamera() {
+  camera.x=Math.max(-W*.32,Math.min(W*.32,camera.x));
+  camera.y=Math.max(-H*.28,Math.min(H*.28,camera.y));
+}
+
+function pointerCentroid() {
+  const points=[...mapPointers.values()];
+  if(!points.length) return null;
+  return {
+    x:points.reduce((sum,point)=>sum+point.x,0)/points.length,
+    y:points.reduce((sum,point)=>sum+point.y,0)/points.length
+  };
+}
+
 canvas.addEventListener("pointerdown",e=>{
+  if(e.pointerType==="touch") {
+    mapPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+
+    if(mapPointers.size===2) {
+      const centroid=pointerCentroid();
+      panGesture={x:centroid.x,y:centroid.y,cameraX:camera.x,cameraY:camera.y};
+    }
+  }
+
   const t=screenToTile(e.clientX,e.clientY);
 
   if(t.x>=0 && t.x<mapSize && t.y>=0 && t.y<mapSize) {
@@ -2313,6 +2340,32 @@ canvas.addEventListener("pointerdown",e=>{
     }
   }
 });
+
+canvas.addEventListener("pointermove",e=>{
+  if(e.pointerType==="touch"&&mapPointers.has(e.pointerId)) {
+    mapPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+
+    if(mapPointers.size===2&&panGesture) {
+      e.preventDefault();
+      const centroid=pointerCentroid();
+      camera.x=panGesture.cameraX+(centroid.x-panGesture.x);
+      camera.y=panGesture.cameraY+(centroid.y-panGesture.y);
+      clampCamera();
+    }
+  }
+});
+
+function endMapPointer(e) {
+  mapPointers.delete(e.pointerId);
+  if(mapPointers.size<2) panGesture=null;
+  if(mapPointers.size===1) {
+    const remaining=[...mapPointers.values()][0];
+    panGesture={x:remaining.x,y:remaining.y,cameraX:camera.x,cameraY:camera.y};
+  }
+}
+
+canvas.addEventListener("pointerup",endMapPointer);
+canvas.addEventListener("pointercancel",endMapPointer);
 
 addEventListener("keydown",e=>{
   if(e.key==="Tab"&&document.getElementById("menuOverlay").classList.contains("open")) {
