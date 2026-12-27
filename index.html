@@ -816,7 +816,7 @@ function drawDaySun() {
   const riseX=seasonalSunriseX();
   const setX=W-riseX;
   const sunX=riseX+(setX-riseX)*progress;
-  const sunY=H*.58-Math.sin(progress*Math.PI)*H*.34;
+  const sunY=H*.42-16-Math.sin(progress*Math.PI)*H*.2;
   const glow=ctx.createRadialGradient(sunX,sunY,8,sunX,sunY,46);
   glow.addColorStop(0,"rgba(255,220,125,.8)");
   glow.addColorStop(.5,"rgba(255,190,90,.25)");
