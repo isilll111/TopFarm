@@ -86,117 +86,23 @@ canvas {
 }
 #clock .skyIcon {
   display:block;
-  width:34px;
-  height:34px;
+  width:38px;
+  height:38px;
   margin:0 auto 2px;
-  image-rendering:pixelated;
 }
 .skyMark {
   position:absolute;
   z-index:2;
-  width:32px;
-  height:32px;
+  width:38px;
+  height:38px;
   display:grid;
   place-items:center;
 }
-.skyMark.sunrise { left:50%; top:-8px; transform:translateX(-50%); }
-.skyMark.sun { right:-8px; top:50%; transform:translateY(-50%); }
-.skyMark.sunset { left:50%; bottom:-8px; transform:translateX(-50%); }
-.skyMark.moon { left:-8px; top:50%; transform:translateY(-50%); }
-.pixelIcon {
-  position:relative;
-  display:block;
-  width:32px;
-  height:32px;
-}
-.pixelSun::before {
-  content:"";
-  position:absolute;
-  left:11px;
-  top:11px;
-  width:10px;
-  height:10px;
-  background:#f8d45b;
-  box-shadow:
-    -7px 0 0 #f8d45b,7px 0 0 #f8d45b,
-    0 -7px 0 #f8d45b,0 7px 0 #f8d45b,
-    -5px -5px 0 #dfa33f,5px -5px 0 #dfa33f,
-    -5px 5px 0 #dfa33f,5px 5px 0 #dfa33f,
-    -10px -10px 0 #fff09a,10px -10px 0 #fff09a,
-    -10px 10px 0 #fff09a,10px 10px 0 #fff09a;
-}
-.pixelSun::after {
-  content:"";
-  position:absolute;
-  left:5px;
-  bottom:1px;
-  width:22px;
-  height:4px;
-  background:#4f7f72;
-  box-shadow:-4px 0 0 #739966,4px 0 0 #739966,0 -4px 0 #b8d17b;
-}
-.pixelSunrise::before {
-  content:"";
-  position:absolute;
-  left:11px;
-  bottom:9px;
-  width:10px;
-  height:10px;
-  background:#f2a94b;
-  box-shadow:-7px 0 0 #f5c34b,7px 0 0 #f5c34b,0 -7px 0 #f7d76c,
-    -5px -5px 0 #e8b85a,5px -5px 0 #e8b85a;
-}
-.pixelSunrise::after {
-  content:"";
-  position:absolute;
-  left:3px;
-  bottom:2px;
-  width:26px;
-  height:5px;
-  background:#697951;
-  box-shadow:-3px 0 0 #52795a,6px -4px 0 #91ad66,16px -2px 0 #5d8459;
-}
-.pixelSunset::before {
-  content:"";
-  position:absolute;
-  left:11px;
-  bottom:10px;
-  width:10px;
-  height:10px;
-  background:#df7950;
-  box-shadow:-7px 0 0 #ef9b5a,7px 0 0 #ef9b5a,0 -7px 0 #f1c16c,
-    -5px -5px 0 #d55d48,5px -5px 0 #d55d48;
-}
-.pixelSunset::after {
-  content:"";
-  position:absolute;
-  left:3px;
-  bottom:2px;
-  width:26px;
-  height:5px;
-  background:#6a5145;
-  box-shadow:-3px -4px 0 #8a6953,8px -3px 0 #57443b,18px -5px 0 #80634f;
-}
-.pixelMoon::before {
-  content:"";
-  position:absolute;
-  left:6px;
-  top:5px;
-  width:18px;
-  height:18px;
-  background:#fff4bd;
-  box-shadow:-4px 0 0 #d9d7a7,4px 0 0 #d9d7a7,0 -4px 0 #fff9d6,0 4px 0 #cfc894;
-}
-.pixelMoon::after {
-  content:"";
-  position:absolute;
-  left:14px;
-  top:3px;
-  width:12px;
-  height:20px;
-  background:#27334b;
-  box-shadow:-3px 3px 0 #27334b,-6px 7px 0 #27334b;
-}
+.skyMark.sunrise { left:50%; top:-10px; transform:translateX(-50%); }
+.skyMark.sun { right:-10px; top:50%; transform:translateY(-50%); }
+.skyMark.sunset { left:50%; bottom:-10px; transform:translateX(-50%); }
+.skyMark.moon { left:-10px; top:50%; transform:translateY(-50%); }
+.skySvg { display:block; width:100%; height:100%; overflow:visible; }
 #clockMarker {
   position:absolute;
   left:calc(50% - 4px);
@@ -454,11 +360,11 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   <div class="panel" id="day">☀️ 1. Gün</div>
   <div class="panel" id="clock" aria-label="Gündüz döngüsü">
     <span id="clockMarker"></span>
-    <span class="skyMark sunrise" aria-label="Gün doğumu"><span class="pixelIcon pixelSunrise"></span></span>
-    <span class="skyMark sun" aria-label="Gündüz"><span class="pixelIcon pixelSun"></span></span>
-    <span class="skyMark sunset" aria-label="Gün batımı"><span class="pixelIcon pixelSunset"></span></span>
-    <span class="skyMark moon" aria-label="Gece"><span class="pixelIcon pixelMoon"></span></span>
-    <span class="skyText"><span class="skyIcon" id="skyIcon"><span class="pixelIcon pixelSunrise"></span></span><span class="skyTime" id="clockTime">06:00</span></span>
+    <span class="skyMark sunrise" aria-label="Gün doğumu"></span>
+    <span class="skyMark sun" aria-label="Gündüz"></span>
+    <span class="skyMark sunset" aria-label="Gün batımı"></span>
+    <span class="skyMark moon" aria-label="Gece"></span>
+    <span class="skyText"><span class="skyIcon" id="skyIcon"></span><span class="skyTime" id="clockTime">06:00</span></span>
   </div>
   <div class="panel" id="energy">⚡ 100</div>
 </div>
@@ -1453,47 +1359,100 @@ function updateUI() {
   updateClockUI();
 }
 
+function skySunSvg() {
+  return `<svg class="skySvg" viewBox="0 0 48 48" role="img" aria-hidden="true">
+    <g fill="none" stroke="#a86f32" stroke-width="2.2" stroke-linecap="round">
+      <path d="M24 3v6M24 39v6M3 24h6M39 24h6M9 9l4 4M35 35l4 4M39 9l-4 4M13 35l-4 4"/>
+    </g>
+    <circle cx="24" cy="24" r="10" fill="#f7ca55" stroke="#a86f32" stroke-width="2"/>
+    <circle cx="21" cy="21" r="2" fill="#fff1a4"/>
+  </svg>`;
+}
+
+function skySunriseSvg() {
+  return `<svg class="skySvg" viewBox="0 0 48 48" role="img" aria-hidden="true">
+    <g fill="none" stroke="#c47a3a" stroke-width="2" stroke-linecap="round">
+      <path d="M24 5v6M9 14l4 4M39 14l-4 4M5 25h5M38 25h5"/>
+    </g>
+    <path d="M15 27a9 9 0 0 1 18 0" fill="#f7b84d" stroke="#9a5d32" stroke-width="2"/>
+    <path d="M7 31c5-4 10-3 14 0 4-4 10-4 20 1v7H7z" fill="#79a66d" stroke="#4f7654" stroke-width="1.5"/>
+    <path d="M3 38h42" stroke="#55745a" stroke-width="3" stroke-linecap="round"/>
+    <path d="M13 34c3-2 6-1 8 1M30 34c3-2 6-1 8 1" fill="none" stroke="#d7dcaa" stroke-width="1.5"/>
+  </svg>`;
+}
+
+function skySunsetSvg() {
+  return `<svg class="skySvg" viewBox="0 0 48 48" role="img" aria-hidden="true">
+    <circle cx="24" cy="24" r="10" fill="#ed8a4e" stroke="#9b5540" stroke-width="2"/>
+    <g fill="none" stroke="#d66f48" stroke-width="2" stroke-linecap="round">
+      <path d="M24 4v6M8 13l5 5M40 13l-5 5M4 27h7M37 27h7"/>
+    </g>
+    <path d="M3 32c7-5 14-4 20 0 6-5 14-5 22 0v10H3z" fill="#6d5d69" opacity=".78"/>
+    <path d="M3 38c8-3 15-2 21 1 7-4 14-4 21-1" fill="none" stroke="#9b6a78" stroke-width="2"/>
+    <path d="M5 42h38" stroke="#4f5961" stroke-width="3" stroke-linecap="round"/>
+  </svg>`;
+}
+
+function skyMoonSvg() {
+  return `<svg class="skySvg" viewBox="0 0 48 48" role="img" aria-hidden="true">
+    <path d="M31 5a17 17 0 1 0 10 27A14 14 0 0 1 31 5z" fill="#f4edbd" stroke="#738097" stroke-width="2"/>
+    <circle cx="18" cy="20" r="2" fill="#b9b999"/>
+    <circle cx="24" cy="31" r="2.5" fill="#b9b999"/>
+    <circle cx="13" cy="29" r="1.5" fill="#c9c69f"/>
+    <g fill="#fff7b7">
+      <circle cx="38" cy="9" r="1.5"/>
+      <circle cx="42" cy="17" r="1"/>
+      <circle cx="8" cy="10" r="1"/>
+    </g>
+  </svg>`;
+}
+
 function updateClockUI() {
   const dawnStart=DAY_LENGTH+NIGHT_LENGTH-DUSK_LENGTH;
   const night=cycleTime>=DAY_LENGTH&&cycleTime<dawnStart;
   let minutes;
   let phase;
-  let skyIcon="pixelSunrise";
+  let skyIcon="sunrise";
   if(cycleTime<18) {
     minutes=360+Math.floor(cycleTime/90*840);
     phase="Gün doğumu";
-    skyIcon="pixelSunrise";
+    skyIcon="sunrise";
   }
   else if(cycleTime<54) {
     minutes=360+Math.floor(cycleTime/90*840);
     phase="Sabah";
-    skyIcon="pixelSun";
+    skyIcon="sun";
   }
   else if(cycleTime<78) {
     minutes=360+Math.floor(cycleTime/90*840);
     phase="Öğlen";
-    skyIcon="pixelSun";
+    skyIcon="sun";
   }
   else if(cycleTime<90) {
     minutes=360+Math.floor(cycleTime/90*840);
     phase="Gün batımı";
-    skyIcon="pixelSunset";
+    skyIcon="sunset";
   }
   else if(cycleTime<98) {
     minutes=1200+Math.floor((cycleTime-90)/8*510);
     phase="Akşam";
-    skyIcon="pixelMoon";
+    skyIcon="moon";
   }
   else {
     minutes=270+Math.floor((cycleTime-98)/12*90);
     phase="Şafak";
-    skyIcon="pixelSunrise";
+    skyIcon="sunrise";
   }
   if(minutes>=1440) minutes-=1440;
   const hour=Math.floor(minutes/60)%24;
   const minute=minutes%60;
   document.getElementById("clock").setAttribute("aria-label",`${phase}, ${String(hour).padStart(2,"0")}:${String(minute).padStart(2,"0")}`);
-  document.getElementById("skyIcon").innerHTML=`<span class="pixelIcon ${skyIcon}"></span>`;
+  const icons={sunrise:skySunriseSvg,sun:skySunSvg,sunset:skySunsetSvg,moon:skyMoonSvg};
+  document.getElementById("skyIcon").innerHTML=icons[skyIcon]();
+  document.querySelector(".skyMark.sunrise").innerHTML=skySunriseSvg();
+  document.querySelector(".skyMark.sun").innerHTML=skySunSvg();
+  document.querySelector(".skyMark.sunset").innerHTML=skySunsetSvg();
+  document.querySelector(".skyMark.moon").innerHTML=skyMoonSvg();
   document.getElementById("clockTime").textContent=`${String(hour).padStart(2,"0")}:${String(minute).padStart(2,"0")}`;
   const compassAngle=(cycleTime/(DAY_LENGTH+NIGHT_LENGTH))*360;
   document.getElementById("clockMarker").style.transform=`rotate(${compassAngle}deg)`;
