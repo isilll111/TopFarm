@@ -49,6 +49,41 @@ canvas {
   font-weight: bold;
   box-shadow: 0 3px 8px #315b5930;
 }
+#statusWidget {
+  position:relative;
+  margin-left:auto;
+  pointer-events:auto;
+}
+#statusToggle {
+  width:44px;
+  height:44px;
+  min-height:44px;
+  padding:4px;
+  border-radius:50%;
+  background:#fff8e8;
+  font-size:22px;
+  box-shadow:0 3px 8px #315b5930;
+}
+#statusPopup {
+  position:absolute;
+  top:50px;
+  right:0;
+  display:none;
+  width:max-content;
+  min-width:190px;
+  padding:10px 12px;
+  border:2px solid white;
+  border-radius:13px;
+  background:#fff8e8f2;
+  box-shadow:0 4px 12px #315b5938;
+  color:#254b50;
+  font-size:13px;
+  font-weight:bold;
+  line-height:1.9;
+  white-space:nowrap;
+}
+#statusWidget.open #statusPopup { display:block; }
+#statusPopup div { display:flex; justify-content:space-between; gap:18px; }
 #clock {
   width: 92px;
   height: 92px;
@@ -379,6 +414,8 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 @media(max-width:600px) {
   #ui { right: 7px; left: 7px; top: 7px; gap: 4px; }
   .panel { padding: 6px 8px; font-size: 11px; }
+  #statusToggle { width:38px; height:38px; min-height:38px; font-size:19px; }
+  #statusPopup { top:44px; min-width:174px; padding:8px 10px; font-size:12px; }
   #clock { width:78px; height:78px; }
   #clock .skyText { inset:16px 5px 8px; }
   #clock .skyIcon { width:28px; height:28px; }
@@ -413,8 +450,6 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 
 <div id="ui">
   <div class="panel">🌊 Kıyı Çiftliği</div>
-  <div class="panel" id="money">💰 10.000 TL</div>
-  <div class="panel" id="day">☀️ 1. Gün</div>
   <div class="panel" id="clock" aria-label="Gündüz döngüsü">
     <span id="clockMarker"></span>
     <span class="skyMark sun" aria-label="Gündüz"></span>
@@ -423,7 +458,14 @@ button:focus-visible, select:focus-visible, input:focus-visible {
     <span class="skyMark moon" aria-label="Gece"></span>
     <span class="skyText" aria-hidden="true"></span>
   </div>
-  <div class="panel" id="energy">⚡ 100</div>
+  <div id="statusWidget">
+    <button id="statusToggle" type="button" aria-label="Para, gün ve enerji bilgilerini göster" aria-expanded="false" aria-controls="statusPopup">📊</button>
+    <div id="statusPopup" aria-live="polite">
+      <div><span id="day">☀️ 1. Gün</span></div>
+      <div><span>💰 Para</span><span id="money">10.000 TL</span></div>
+      <div><span>⚡ Enerji</span><span id="energy">100</span></div>
+    </div>
+  </div>
 </div>
 
 <div id="message"></div>
@@ -1516,10 +1558,9 @@ function selectHotbarSlot(index) {
 }
 
 function updateUI() {
-  document.getElementById("money").textContent=
-    "💰 "+money.toLocaleString("tr-TR")+" TL";
+  document.getElementById("money").textContent=money.toLocaleString("tr-TR")+" TL";
   document.getElementById("day").textContent=`${weather==="Yağmurlu"?"🌧️":weather==="Bulutlu"?"☁️":"☀️"} ${day}. Gün · ${currentSeason()}`;
-  document.getElementById("energy").textContent="⚡ "+energy;
+  document.getElementById("energy").textContent=energy;
   document.getElementById("soundToggle").textContent=audioEnabled?"🔊 Ses":"🔇 Ses";
   document.body.classList.toggle("reduce-motion",reducedMotion);
   renderHotbar();
@@ -2238,6 +2279,25 @@ function handleMenuAction(actionName,id) {
 }
 
 document.getElementById("menuButton").addEventListener("click",()=>openMenu());
+const statusWidget=document.getElementById("statusWidget");
+const statusToggle=document.getElementById("statusToggle");
+statusToggle.addEventListener("click",()=>{
+  const open=statusWidget.classList.toggle("open");
+  statusToggle.setAttribute("aria-expanded",open?"true":"false");
+});
+document.addEventListener("pointerdown",event=>{
+  if(statusWidget.classList.contains("open")&&!statusWidget.contains(event.target)){
+    statusWidget.classList.remove("open");
+    statusToggle.setAttribute("aria-expanded","false");
+  }
+});
+document.addEventListener("keydown",event=>{
+  if(event.key==="Escape"&&statusWidget.classList.contains("open")){
+    statusWidget.classList.remove("open");
+    statusToggle.setAttribute("aria-expanded","false");
+    statusToggle.focus();
+  }
+});
 const helpToggle=document.getElementById("helpToggle");
 const helpPopup=document.getElementById("help");
 helpToggle.addEventListener("click",()=>{
