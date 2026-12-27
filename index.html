@@ -753,6 +753,8 @@ function drawField() {
     ctx.fillRect(Math.round(x),Math.round(y),i%5===0?5:2,1);
   }
 
+  drawSunriseBehindIsland();
+
   const edge=[];
   const steps=48;
   for(let i=0;i<steps;i++) {
@@ -775,6 +777,32 @@ function drawField() {
   ctx.strokeStyle="#bdad76";
   ctx.lineWidth=2;
   ctx.stroke();
+}
+
+function drawSunriseBehindIsland() {
+  const dawnStart=DAY_LENGTH+NIGHT_LENGTH-DUSK_LENGTH;
+  if(cycleTime<dawnStart||cycleTime>=DAY_LENGTH+NIGHT_LENGTH) return;
+
+  const rawProgress=Math.max(0,Math.min(1,(cycleTime-dawnStart)/DUSK_LENGTH));
+  const progress=rawProgress*rawProgress*(3-2*rawProgress);
+  const sunX=W*.5;
+  const horizonY=H*.42+6;
+  const radius=22;
+  const sunY=horizonY+radius-progress*radius*2;
+  const glow=ctx.createRadialGradient(sunX,sunY,4,sunX,sunY,90);
+  glow.addColorStop(0,`rgba(255,190,103,${.35*progress})`);
+  glow.addColorStop(1,"rgba(255,190,103,0)");
+  ctx.fillStyle=glow;
+  ctx.fillRect(sunX-90,sunY-90,180,180);
+
+  ctx.fillStyle="#f6b55f";
+  ctx.beginPath();
+  ctx.arc(sunX,sunY,radius,0,Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle="#ffdc8a";
+  ctx.beginPath();
+  ctx.arc(sunX-6,sunY-7,7,0,Math.PI*2);
+  ctx.fill();
 }
 
 function drawTerrainSpeckles() {
@@ -1104,14 +1132,26 @@ function drawNightOverlay() {
   }
 
   let darkness=0;
+  let sunriseWarmth=0;
   if(cycleTime>=DAY_LENGTH&&cycleTime<dawnStart) {
     darkness=Math.min(.72,(cycleTime-DAY_LENGTH)/(dawnStart-DAY_LENGTH)*.72);
   }
   else if(cycleTime>=dawnStart) {
-    darkness=.72*Math.max(0,1-(cycleTime-dawnStart)/DUSK_LENGTH);
+    const rawProgress=Math.max(0,Math.min(1,(cycleTime-dawnStart)/DUSK_LENGTH));
+    const dawnProgress=rawProgress*rawProgress*(3-2*rawProgress);
+    darkness=.72*(1-dawnProgress);
+    sunriseWarmth=Math.sin(dawnProgress*Math.PI)*.62;
   }
   if(darkness>0) {
     ctx.fillStyle=`rgba(8,15,37,${darkness})`;
+    ctx.fillRect(0,0,W,H);
+  }
+  if(sunriseWarmth>0) {
+    const sunriseGlow=ctx.createLinearGradient(0,0,0,H);
+    sunriseGlow.addColorStop(0,`rgba(255,145,91,${sunriseWarmth})`);
+    sunriseGlow.addColorStop(.55,`rgba(255,177,106,${sunriseWarmth*.82})`);
+    sunriseGlow.addColorStop(1,`rgba(255,190,115,${sunriseWarmth*.18})`);
+    ctx.fillStyle=sunriseGlow;
     ctx.fillRect(0,0,W,H);
   }
 
@@ -1131,16 +1171,6 @@ function drawNightOverlay() {
     ctx.fillStyle="#35405d";
     ctx.beginPath();
     ctx.arc(W*.82+6,H*.18-4,12,0,Math.PI*2);
-    ctx.fill();
-  }
-
-  if(cycleTime>=dawnStart&&!night) {
-    const dawnProgress=Math.min(1,(cycleTime-dawnStart)/DUSK_LENGTH);
-    const sunX=W*.18;
-    const sunY=H*.58-dawnProgress*H*.28;
-    ctx.fillStyle=`rgba(255,181,92,${.55*dawnProgress})`;
-    ctx.beginPath();
-    ctx.arc(sunX,sunY,18+dawnProgress*8,0,Math.PI*2);
     ctx.fill();
   }
 
