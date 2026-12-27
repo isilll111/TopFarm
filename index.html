@@ -308,6 +308,7 @@ let quests=[];
 let achievements={};
 let paused=false;
 let welcomeSeen=false;
+let tutorialSeen=false;
 let tutorialStep=0;
 let reducedMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches||false;
 let particles=[];
@@ -451,7 +452,7 @@ function saveGame() {
   const data={
     version:2,day,cycleTime,money,energy,map,player:{x:player.x,y:player.y},
     stock,selectedCrop,expandedPlots,buildingLevel,weather,activeOrder,orderCompletedToday,
-    dailyStats,lifetime,quests,achievements,welcomeSeen,
+    dailyStats,lifetime,quests,achievements,welcomeSeen,tutorialSeen,
     animals:animals.map(({id,kind,name,x,y,targetX,targetY,phase,pause,happiness,fedDay,ready})=>({id,kind,name,x,y,targetX,targetY,phase,pause,happiness,fedDay,ready})),
     settings:{audioEnabled,reducedMotion}
   };
@@ -508,6 +509,7 @@ function loadGame() {
     if(Array.isArray(data.quests)) quests=data.quests;
     if(data.achievements) achievements=data.achievements;
     welcomeSeen=data.welcomeSeen===true;
+    tutorialSeen=typeof data.tutorialSeen==="boolean"?data.tutorialSeen:false;
     if(data.settings) {
       audioEnabled=data.settings.audioEnabled!==false;
       reducedMotion=typeof data.settings.reducedMotion==="boolean"?data.settings.reducedMotion:reducedMotion;
@@ -1389,6 +1391,7 @@ function closeMenu() {
   document.getElementById("menuOverlay").classList.remove("open");
   paused=false;
   welcomeSeen=true;
+  tutorialSeen=true;
   saveGame();
   document.getElementById("menuButton").focus();
 }
@@ -1928,7 +1931,7 @@ else if(!quests.length) {
 window.addEventListener("beforeunload",saveGame);
 updateUI();
 saveGame();
-if(!welcomeSeen) openMenu("tutorial");
+if(!tutorialSeen) openMenu("tutorial");
 draw();
 move();
 </script>
