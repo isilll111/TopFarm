@@ -810,14 +810,9 @@ function drawField() {
 }
 
 function drawDaySun() {
-  if(cycleTime>=78&&cycleTime<98) return;
-  if(cycleTime>=110) return;
+  if(cycleTime>=DAY_LENGTH) return;
 
-  let progress;
-  if(cycleTime<78) progress=cycleTime/78;
-  else if(cycleTime>=98&&cycleTime<110) return;
-  else return;
-
+  const progress=cycleTime/DAY_LENGTH;
   const riseX=seasonalSunriseX();
   const setX=W-riseX;
   const sunX=riseX+(setX-riseX)*progress;
@@ -1189,12 +1184,6 @@ function drawNightOverlay() {
     ctx.fillRect(0,0,W,H);
     ctx.fillStyle=`rgba(255,140,70,${.34*sunset})`;
     ctx.fillRect(0,Math.floor(H*.38),W,Math.ceil(H*.62));
-    const sunX=W-seasonalSunriseX();
-    const sunY=H*(.28+.30*sunset);
-    ctx.fillStyle=`rgba(255,190,90,${.95*sunset})`;
-    ctx.beginPath();
-    ctx.arc(sunX,sunY,22,0,Math.PI*2);
-    ctx.fill();
   }
 
   let darkness=0;
@@ -1532,7 +1521,9 @@ function updateClockUI() {
   document.querySelector(".skyMark.noon").innerHTML=skySunSvg();
   document.querySelector(".skyMark.evening").innerHTML=skyEveningSvg();
   document.querySelector(".skyMark.moon").innerHTML=skyMoonSvg();
-  const compassAngle=(cycleTime/(DAY_LENGTH+NIGHT_LENGTH)*360+90)%360;
+  const compassAngle=cycleTime<=DAY_LENGTH
+    ?90+cycleTime/DAY_LENGTH*180
+    :270+(cycleTime-DAY_LENGTH)/NIGHT_LENGTH*90;
   document.getElementById("clockMarker").style.transform=`rotate(${compassAngle}deg)`;
   const sleepButton=document.getElementById("nextDay");
   sleepButton.textContent=night?"🌌 Gece sürüyor":"🌙 Uykuya geç";
