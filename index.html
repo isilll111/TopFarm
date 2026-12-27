@@ -71,7 +71,7 @@ canvas {
 }
 #clock .skyText {
   position:absolute;
-  inset:17px 7px 9px;
+  inset:7px;
   z-index:1;
   display:flex;
   flex-direction:column;
@@ -80,18 +80,8 @@ canvas {
   line-height:1.05;
   font-size:11px;
 }
-#clock .skyIcon {
-  display:block;
-  width:34px;
-  height:34px;
-  margin:0 auto 2px;
-}
-.skyPhase {
-  max-width:58px;
-  font-size:9px;
-  line-height:1;
-  text-align:center;
-}
+.skyPhase,
+.skyIcon { display:none; }
 .skyMark {
   position:absolute;
   z-index:2;
@@ -100,7 +90,7 @@ canvas {
   display:grid;
   place-items:center;
 }
-.skyMark.moon { left:2px; top:50%; transform:translateY(-50%); }
+.skyMark.moon { left:50%; top:-2px; transform:translateX(-50%); }
 .skyMark.sunrise { left:50%; top:2px; transform:translateX(-50%); }
 .skyMark.sun { right:2px; top:50%; transform:translateY(-50%); }
 .skyMark.sunset { left:50%; bottom:2px; transform:translateX(-50%); }
@@ -394,7 +384,7 @@ button:focus-visible, select:focus-visible, input:focus-visible {
     <span class="skyMark sun" aria-label="Gündüz"></span>
     <span class="skyMark sunset" aria-label="Gün batımı"></span>
     <span class="skyMark moon" aria-label="Gece"></span>
-    <span class="skyText"><span class="skyIcon" id="skyIcon"></span><span class="skyPhase" id="clockPhase">Gün doğumu</span></span>
+    <span class="skyText" aria-hidden="true"></span>
   </div>
   <div class="panel" id="energy">⚡ 100</div>
 </div>
@@ -629,6 +619,15 @@ function currentSeason() {
   return SEASONS[Math.floor((day-1)/7)%SEASONS.length];
 }
 
+function seasonalSunriseX() {
+  const seasonIndex=SEASONS.indexOf(currentSeason());
+  const progress=((day-1)%7)/7;
+  const anchors=[.36,.38,.62,.64];
+  const current=anchors[seasonIndex];
+  const next=anchors[(seasonIndex+1)%anchors.length];
+  return W*(current+(next-current)*progress);
+}
+
 function makeDailyQuests() {
   dailyStats={planted:0,harvested:0,fed:0,collected:0,sold:0};
   quests=[
@@ -783,6 +782,7 @@ function drawField() {
     ctx.fillRect(Math.round(x),Math.round(y),i%5===0?5:2,1);
   }
 
+  drawDaySun();
   drawSunriseBehindIsland();
 
   const edge=[];
@@ -809,13 +809,42 @@ function drawField() {
   ctx.stroke();
 }
 
+function drawDaySun() {
+  if(cycleTime>=78&&cycleTime<98) return;
+  if(cycleTime>=110) return;
+
+  let progress;
+  if(cycleTime<78) progress=cycleTime/78;
+  else if(cycleTime>=98&&cycleTime<110) return;
+  else return;
+
+  const riseX=seasonalSunriseX();
+  const setX=W-riseX;
+  const sunX=riseX+(setX-riseX)*progress;
+  const sunY=H*.58-Math.sin(progress*Math.PI)*H*.34;
+  const glow=ctx.createRadialGradient(sunX,sunY,8,sunX,sunY,46);
+  glow.addColorStop(0,"rgba(255,220,125,.8)");
+  glow.addColorStop(.5,"rgba(255,190,90,.25)");
+  glow.addColorStop(1,"rgba(255,190,90,0)");
+  ctx.fillStyle=glow;
+  ctx.fillRect(sunX-46,sunY-46,92,92);
+  ctx.fillStyle="#ffd36b";
+  ctx.beginPath();
+  ctx.arc(sunX,sunY,18,0,Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle="#fff0a8";
+  ctx.beginPath();
+  ctx.arc(sunX-5,sunY-6,5,0,Math.PI*2);
+  ctx.fill();
+}
+
 function drawSunriseBehindIsland() {
   const dawnStart=DAY_LENGTH+NIGHT_LENGTH-DUSK_LENGTH;
   if(cycleTime<dawnStart||cycleTime>=DAY_LENGTH+NIGHT_LENGTH) return;
 
   const rawProgress=Math.max(0,Math.min(1,(cycleTime-dawnStart)/DUSK_LENGTH));
   const progress=rawProgress*rawProgress*(3-2*rawProgress);
-  const sunX=W*.5;
+  const sunX=seasonalSunriseX();
   const horizonY=H*.42+6;
   const radius=22;
   const sunY=horizonY+radius-progress*radius*2;
@@ -1160,7 +1189,7 @@ function drawNightOverlay() {
     ctx.fillRect(0,0,W,H);
     ctx.fillStyle=`rgba(255,140,70,${.34*sunset})`;
     ctx.fillRect(0,Math.floor(H*.38),W,Math.ceil(H*.62));
-    const sunX=W*(.82-.64*sunset);
+    const sunX=W-seasonalSunriseX();
     const sunY=H*(.28+.30*sunset);
     ctx.fillStyle=`rgba(255,190,90,${.95*sunset})`;
     ctx.beginPath();
@@ -1192,8 +1221,17 @@ function drawNightOverlay() {
     ctx.fillRect(0,0,W,H);
   }
 
-  const night=cycleTime>=DAY_LENGTH&&cycleTime<dawnStart;
-  if(night) {
+  let celestialAlpha=0;
+  if(cycleTime>=DAY_LENGTH&&cycleTime<dawnStart) {
+    celestialAlpha=1;
+  }
+  else if(cycleTime>=dawnStart&&cycleTime<DAY_LENGTH+NIGHT_LENGTH) {
+    const dawnProgress=Math.max(0,Math.min(1,(cycleTime-dawnStart)/DUSK_LENGTH));
+    celestialAlpha=1-dawnProgress*dawnProgress*(3-2*dawnProgress);
+  }
+  if(celestialAlpha>0) {
+    ctx.save();
+    ctx.globalAlpha=celestialAlpha;
     ctx.fillStyle="#fff0b8";
     for(let i=0;i<34;i++) {
       const x=(i*137+53)%W;
@@ -1209,6 +1247,7 @@ function drawNightOverlay() {
     ctx.beginPath();
     ctx.arc(W*.82+6,H*.18-4,12,0,Math.PI*2);
     ctx.fill();
+    ctx.restore();
   }
 
   const house=iso(7,3);
@@ -1477,40 +1516,10 @@ function skyMoonSvg() {
 function updateClockUI() {
   const dawnStart=DAY_LENGTH+NIGHT_LENGTH-DUSK_LENGTH;
   const night=cycleTime>=DAY_LENGTH&&cycleTime<dawnStart;
-  let phase;
-  let skyIcon="sunrise";
-  if(cycleTime<18) {
-    phase="Gün doğumu";
-    skyIcon="sunrise";
-  }
-  else if(cycleTime<54) {
-    phase="Sabah";
-    skyIcon="sun";
-  }
-  else if(cycleTime<78) {
-    phase="Öğlen";
-    skyIcon="sun";
-  }
-  else if(cycleTime<90) {
-    phase="Gün batımı";
-    skyIcon="sunset";
-  }
-  else if(cycleTime<98) {
-    phase="Akşam";
-    skyIcon="moon";
-  }
-  else {
-    phase="Şafak";
-    skyIcon="sunrise";
-  }
-  document.getElementById("clock").setAttribute("aria-label",phase);
-  const icons={sunrise:skySunriseSvg,sun:skySunSvg,sunset:skySunsetSvg,moon:skyMoonSvg};
-  document.getElementById("skyIcon").innerHTML=icons[skyIcon]();
   document.querySelector(".skyMark.sunrise").innerHTML=skySunriseSvg();
   document.querySelector(".skyMark.sun").innerHTML=skySunSvg();
   document.querySelector(".skyMark.sunset").innerHTML=skySunsetSvg();
   document.querySelector(".skyMark.moon").innerHTML=skyMoonSvg();
-  document.getElementById("clockPhase").textContent=phase;
   const compassAngle=(cycleTime/(DAY_LENGTH+NIGHT_LENGTH)*360+90)%360;
   document.getElementById("clockMarker").style.transform=`rotate(${compassAngle}deg)`;
   const sleepButton=document.getElementById("nextDay");
