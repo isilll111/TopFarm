@@ -2300,6 +2300,7 @@ function screenToTile(px,py) {
 
 const mapPointers=new Map();
 let pinchGesture=null;
+let mousePanGesture=null;
 
 function pointerDistance() {
   const points=[...mapPointers.values()];
@@ -2322,6 +2323,13 @@ function clampCamera() {
 }
 
 canvas.addEventListener("pointerdown",e=>{
+  if(e.pointerType==="mouse"&&(e.button===1||e.button===2||e.shiftKey)) {
+    mousePanGesture={x:e.clientX,y:e.clientY,cameraX:camera.x,cameraY:camera.y};
+    try { canvas.setPointerCapture(e.pointerId); } catch(error) {}
+    e.preventDefault();
+    return;
+  }
+
   if(e.pointerType==="touch") {
     mapPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
 
@@ -2339,6 +2347,8 @@ canvas.addEventListener("pointerdown",e=>{
       };
     }
   }
+
+  if(e.pointerType==="touch"&&mapPointers.size>1) return;
 
   const t=screenToTile(e.clientX,e.clientY);
 
@@ -2358,6 +2368,13 @@ canvas.addEventListener("pointerdown",e=>{
 });
 
 canvas.addEventListener("pointermove",e=>{
+  if(e.pointerType==="mouse"&&mousePanGesture) {
+    camera.x=mousePanGesture.cameraX+(e.clientX-mousePanGesture.x);
+    camera.y=mousePanGesture.cameraY+(e.clientY-mousePanGesture.y);
+    clampCamera();
+    e.preventDefault();
+  }
+
   if(e.pointerType==="touch"&&mapPointers.has(e.pointerId)) {
     mapPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
 
@@ -2376,18 +2393,25 @@ canvas.addEventListener("pointermove",e=>{
 });
 
 function endMapPointer(e) {
+  if(e.pointerType==="mouse") mousePanGesture=null;
   mapPointers.delete(e.pointerId);
   if(mapPointers.size<2) pinchGesture=null;
 }
 
 canvas.addEventListener("pointerup",endMapPointer);
 canvas.addEventListener("pointercancel",endMapPointer);
+canvas.addEventListener("contextmenu",e=>e.preventDefault());
 
 canvas.addEventListener("wheel",e=>{
-  if(!e.ctrlKey) return;
   e.preventDefault();
   const factor=e.deltaY<0?1.08:.92;
-  mapZoom=Math.max(.65,Math.min(2.5,mapZoom*factor));
+  const nextZoom=Math.max(.65,Math.min(2.5,mapZoom*factor));
+  const worldX=(e.clientX-W/2-camera.x)/mapZoom;
+  const worldY=(e.clientY-H*.42-camera.y)/mapZoom;
+  mapZoom=nextZoom;
+  camera.x=e.clientX-W/2-mapZoom*worldX;
+  camera.y=e.clientY-H*.42-mapZoom*worldY;
+  clampCamera();
 },{passive:false});
 
 addEventListener("keydown",e=>{
