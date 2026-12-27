@@ -7,3 +7,5 @@ Open `index.html` in a browser to play. Use WASD or the arrow keys to move, clic
 The isometric scene includes 8-direction character movement, animated walking and idle poses, generated footstep audio, drifting and walking animals, wind-swaying trees and crops, and depth-sorted map entities.
 
 The pixel-art pass adds crisp nearest-neighbor rendering, textured tiles, blocky foliage and crop stages, detailed farm buildings, and a more readable directional character sprite.
+
+The expanded farm loop includes automatic browser saves, seasonal crops and weather, seed/produce/feed inventory, a capacity-limited upgraded barn, a seed and land shop, daily town orders, feeding and collecting from animal types, daily quests and permanent achievements, pause/help/settings menus, reduced-motion support, and keyboard/touch-friendly controls. Save data stays in the current browser on the current device.

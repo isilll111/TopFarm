@@ -14,6 +14,12 @@ body {
   background: #b9dfd8;
   color: #254b50;
 }
+body.reduce-motion *, body.reduce-motion *::before, body.reduce-motion *::after {
+  animation-duration: .01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: .01ms !important;
+  scroll-behavior: auto !important;
+}
 canvas {
   display: block;
   width: 100vw;
@@ -30,6 +36,8 @@ canvas {
   justify-content: space-between;
   gap: 6px;
   pointer-events: none;
+  flex-wrap: wrap;
+  align-items: flex-start;
 }
 .panel {
   background: #fff8e8;
@@ -56,6 +64,12 @@ button {
   color: #254b50;
   font-weight: bold;
   font-size: 14px;
+  min-height: 44px;
+  cursor: pointer;
+}
+button:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 3px solid #337c72;
+  outline-offset: 2px;
 }
 #message {
   position: fixed;
@@ -108,11 +122,82 @@ button {
   #stick { display: block; }
   #help { bottom: 10px; max-width: 140px; }
 }
+#menuOverlay {
+  position: fixed;
+  inset: 0;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  background: #173b3dcc;
+  z-index: 5;
+}
+#menuOverlay.open { display: flex; }
+#menuPanel {
+  width: min(560px, 100%);
+  max-height: min(82dvh, 760px);
+  overflow: auto;
+  padding: 18px;
+  border: 3px solid white;
+  border-radius: 18px;
+  background: #fff8e8;
+  box-shadow: 0 12px 40px #173b3d66;
+}
+#menuPanel h2 { margin: 0 0 10px; }
+#menuPanel p { line-height: 1.45; }
+#menuContent {
+  display: grid;
+  gap: 10px;
+}
+.menuCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px;
+  border: 1px solid #d6dfc4;
+  border-radius: 12px;
+  background: #f5f2df;
+}
+.menuCard small { display: block; margin-top: 3px; color: #48665e; }
+.menuActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+.menuActions button { flex: 1 1 130px; }
+.menuTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+}
+.menuTabs button { padding: 8px 10px; }
+.statusBadge {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 3px 7px;
+  border-radius: 9px;
+  background: #dce8cb;
+  font-size: 12px;
+}
+#help { z-index: 1; }
+#buttons { z-index: 2; }
+@media(max-width:600px) {
+  #ui { right: 7px; left: 7px; top: 7px; gap: 4px; }
+  .panel { padding: 6px 8px; font-size: 11px; }
+  #buttons { right: 8px; bottom: 8px; gap: 5px; }
+  #buttons button { padding: 8px 10px; font-size: 12px; }
+  #help { font-size: 10px; max-width: 128px; }
+  #stick { left: 10px; bottom: 90px; width: 100px; height: 100px; }
+  #knob { left: 28px; top: 28px; }
+}
 </style>
 </head>
 <body>
 
-<canvas id="game"></canvas>
+<canvas id="game" role="img" aria-label="İzometrik çiftlik haritası. WASD veya joystick ile hareket et."></canvas>
 
 <div id="ui">
   <div class="panel">🌊 Kıyı Çiftliği</div>
@@ -129,6 +214,7 @@ button {
 
 <div id="buttons">
   <button id="action">🌱 İşlem</button>
+  <button id="menuButton" aria-haspopup="dialog">🎒 Menü</button>
   <button id="soundToggle" aria-label="Ses">🔊 Ses</button>
   <button id="nextDay">🌙 Ertesi gün</button>
 </div>
@@ -138,6 +224,14 @@ button {
   Bilgisayar: WASD / yön tuşları.<br>
   iPad: Joystick ve dokunma.<br>
   İşlem: Toprak, ekim, hasat.
+</div>
+
+<div id="menuOverlay" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
+  <section id="menuPanel">
+    <h2 id="menuTitle">Çiftlik Menüsü</h2>
+    <div id="menuContent"></div>
+    <div class="menuActions" id="menuActions"></div>
+  </section>
 </div>
 
 <script>
@@ -169,6 +263,35 @@ const map = Array.from({length:mapSize}, () =>
     stage:0
   }))
 );
+
+const CROPS = {
+  turnip:{name:"Şalgam",icon:"🥕",seedPrice:35,sellPrice:90,growth:2,seasons:["İlkbahar","Sonbahar"]},
+  wheat:{name:"Buğday",icon:"🌾",seedPrice:20,sellPrice:55,growth:2,seasons:["İlkbahar","Yaz","Sonbahar"]},
+  strawberry:{name:"Çilek",icon:"🍓",seedPrice:75,sellPrice:190,growth:3,seasons:["İlkbahar","Yaz"]},
+  pumpkin:{name:"Kabak",icon:"🎃",seedPrice:100,sellPrice:280,growth:4,seasons:["Yaz","Sonbahar"]}
+};
+const SEASONS=["İlkbahar","Yaz","Sonbahar","Kış"];
+const STORAGE_KEY="kiyi-ciftligi-save-v2";
+
+let stock={
+  seeds:{turnip:5,wheat:4,strawberry:0,pumpkin:0},
+  produce:{},
+  feed:8
+};
+let selectedCrop="turnip";
+let expandedPlots=[];
+let buildingLevel=1;
+let weather="Güneşli";
+let activeOrder=null;
+let orderCompletedToday=false;
+let dailyStats={planted:0,harvested:0,fed:0,collected:0,sold:0};
+let lifetime={harvested:0,days:1,sold:0};
+let quests=[];
+let achievements={};
+let paused=false;
+let welcomeSeen=false;
+let reducedMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches||false;
+let particles=[];
 
 const player = {
   x:7.5,
@@ -221,6 +344,27 @@ function playFootstep(strength=1) {
   oscillator.stop(now+.09);
 }
 
+function playCue(kind="ui") {
+  const ac=ensureAudio();
+  if(!ac||ac.state==="suspended") return;
+  const now=ac.currentTime;
+  const notes=kind==="harvest"?[660,880]:kind==="plant"?[420,560]:kind==="rain"?[300,240]:kind==="bird"?[1180,1540,1280]:[520];
+  notes.forEach((frequency,index)=>{
+    const oscillator=ac.createOscillator();
+    const gain=ac.createGain();
+    const start=now+index*.09;
+    oscillator.type=kind==="rain"?"sine":"triangle";
+    oscillator.frequency.setValueAtTime(frequency,start);
+    oscillator.frequency.exponentialRampToValueAtTime(frequency*(kind==="bird"?1.12:.72),start+.16);
+    gain.gain.setValueAtTime(.025,start);
+    gain.gain.exponentialRampToValueAtTime(.001,start+.18);
+    oscillator.connect(gain);
+    gain.connect(ac.destination);
+    oscillator.start(start);
+    oscillator.stop(start+.19);
+  });
+}
+
 const buildings = [
   {x:7,y:3,type:"house",name:"EV"},
   {x:11,y:6,type:"barn",name:"AHIR"},
@@ -229,11 +373,148 @@ const buildings = [
 ];
 
 const animals = [
-  {x:10.7,y:7.8,color:"#fff",targetX:10.7,targetY:7.8,phase:0.2,speed:0.28,pause:1.2},
-  {x:11.7,y:8.6,color:"#a77954",targetX:11.7,targetY:8.6,phase:1.1,speed:0.24,pause:2.1},
-  {x:12.4,y:7.7,color:"#fff",targetX:12.4,targetY:7.7,phase:2.4,speed:0.26,pause:.8},
-  {x:10.3,y:8.9,color:"#f0dfb8",targetX:10.3,targetY:8.9,phase:3.2,speed:0.22,pause:1.7}
+  {id:"hen1",name:"Papatya",kind:"chicken",product:"egg",x:10.7,y:7.8,color:"#fff",targetX:10.7,targetY:7.8,phase:0.2,speed:0.28,pause:1.2,happiness:65,fedDay:0,ready:false},
+  {id:"cow1",name:"Misket",kind:"cow",product:"milk",x:11.7,y:8.6,color:"#a77954",targetX:11.7,targetY:8.6,phase:1.1,speed:0.24,pause:2.1,happiness:65,fedDay:0,ready:false},
+  {id:"hen2",name:"Boncuk",kind:"chicken",product:"egg",x:12.4,y:7.7,color:"#fff",targetX:12.4,targetY:7.7,phase:2.4,speed:0.26,pause:.8,happiness:65,fedDay:0,ready:false},
+  {id:"sheep1",name:"Pamuk",kind:"sheep",product:"wool",x:10.3,y:8.9,color:"#f0dfb8",targetX:10.3,targetY:8.9,phase:3.2,speed:0.22,pause:1.7,happiness:65,fedDay:0,ready:false}
 ];
+
+expandedPlots=[1,3,4,5,7,8];
+
+function parcelFor(x,y) {
+  return Math.floor(y/5)*3+Math.floor(x/5);
+}
+
+function plotIsUnlocked(x,y) {
+  return expandedPlots.includes(parcelFor(x,y));
+}
+
+function inventoryCapacity() {
+  return 40+(buildingLevel-1)*20;
+}
+
+function inventoryUsed() {
+  return Object.values(stock.seeds).reduce((total,count)=>total+count,0)
+    +Object.values(stock.produce).reduce((total,count)=>total+count,0)
+    +stock.feed;
+}
+
+function hasStorageSpace(amount=1) {
+  return inventoryUsed()+amount<=inventoryCapacity();
+}
+
+function currentSeason() {
+  return SEASONS[Math.floor((day-1)/7)%SEASONS.length];
+}
+
+function makeDailyQuests() {
+  dailyStats={planted:0,harvested:0,fed:0,collected:0,sold:0};
+  quests=[
+    {id:"plant",label:"Tohum ek",target:2,reward:180},
+    {id:"harvest",label:"Ürün hasat et",target:1,reward:220},
+    {id:"feed",label:"Bir hayvanı besle",target:1,reward:140},
+    {id:"collect",label:"Hayvan ürünü topla",target:1,reward:180}
+  ];
+}
+
+function newMarketOrder() {
+  const cropId=Object.keys(CROPS)[(day+Math.floor(Math.random()*Object.keys(CROPS).length))%Object.keys(CROPS).length];
+  return {crop:cropId,quantity:2+Math.floor(Math.random()*3),reward:0};
+}
+
+function saveGame() {
+  const data={
+    version:2,day,money,energy,map,player:{x:player.x,y:player.y},
+    stock,selectedCrop,expandedPlots,buildingLevel,weather,activeOrder,orderCompletedToday,
+    dailyStats,lifetime,quests,achievements,welcomeSeen,
+    animals:animals.map(({id,kind,name,x,y,targetX,targetY,phase,pause,happiness,fedDay,ready})=>({id,kind,name,x,y,targetX,targetY,phase,pause,happiness,fedDay,ready})),
+    settings:{audioEnabled,reducedMotion}
+  };
+  try {
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(data));
+    const saved=document.getElementById("saveStatus");
+    if(saved) saved.textContent="Kaydedildi";
+  }
+  catch(error) {
+    console.error("Oyun kaydedilemedi:",error);
+    toast("Kayıt yapılamadı. Tarayıcı depolama alanı dolu olabilir.");
+  }
+}
+
+function loadGame() {
+  try {
+    const raw=localStorage.getItem(STORAGE_KEY);
+    if(!raw) return false;
+    const data=JSON.parse(raw);
+    if(data?.version!==2 || !Array.isArray(data.map) || data.map.length!==mapSize) return false;
+    day=Number.isInteger(data.day)&&data.day>0?data.day:1;
+    money=Number.isFinite(data.money)&&data.money>=0?data.money:10000;
+    energy=Number.isFinite(data.energy)?Math.max(0,Math.min(100,data.energy)):100;
+    for(let y=0;y<mapSize;y++) {
+      if(!Array.isArray(data.map[y])||data.map[y].length!==mapSize) continue;
+      for(let x=0;x<mapSize;x++) {
+        const tile=data.map[y][x];
+        if(tile && ["grass","tilled"].includes(tile.type)) {
+          map[y][x]={type:tile.type,crop:tile.crop&&CROPS[tile.crop.type]?tile.crop:false,stage:Number.isInteger(tile.stage)?Math.max(0,Math.min(4,tile.stage)):0};
+        }
+      }
+    }
+    if(data.player&&Number.isFinite(data.player.x)&&Number.isFinite(data.player.y)) {
+      player.x=Math.max(0,Math.min(mapSize-1,data.player.x));
+      player.y=Math.max(0,Math.min(mapSize-1,data.player.y));
+    }
+    if(data.stock&&data.stock.seeds&&data.stock.produce) {
+      for(const id of Object.keys(CROPS)) {
+        stock.seeds[id]=Math.max(0,Number(data.stock.seeds[id])||0);
+        stock.produce[id]=Math.max(0,Number(data.stock.produce[id])||0);
+      }
+      for(const id of ["egg","milk","wool"]) stock.produce[id]=Math.max(0,Number(data.stock.produce[id])||0);
+      stock.feed=Math.max(0,Number(data.stock.feed)||0);
+    }
+    if(CROPS[data.selectedCrop]) selectedCrop=data.selectedCrop;
+    if(Array.isArray(data.expandedPlots)) expandedPlots=[...new Set(data.expandedPlots.filter(id=>Number.isInteger(id)&&id>=0&&id<9))];
+    buildingLevel=Number.isInteger(data.buildingLevel)?Math.max(1,Math.min(5,data.buildingLevel)):1;
+    weather=["Güneşli","Yağmurlu","Bulutlu"].includes(data.weather)?data.weather:"Güneşli";
+    activeOrder=data.activeOrder&&CROPS[data.activeOrder.crop]?data.activeOrder:null;
+    orderCompletedToday=data.orderCompletedToday===true;
+    if(data.dailyStats) dailyStats={...dailyStats,...data.dailyStats};
+    if(data.lifetime) lifetime={...lifetime,...data.lifetime};
+    if(Array.isArray(data.quests)) quests=data.quests;
+    if(data.achievements) achievements=data.achievements;
+    welcomeSeen=data.welcomeSeen===true;
+    if(data.settings) {
+      audioEnabled=data.settings.audioEnabled!==false;
+      reducedMotion=typeof data.settings.reducedMotion==="boolean"?data.settings.reducedMotion:reducedMotion;
+    }
+    if(Array.isArray(data.animals)) {
+      for(const saved of data.animals) {
+        if(!["chicken","cow","sheep"].includes(saved.kind)||typeof saved.id!=="string") continue;
+        let animal=animals.find(item=>item.id===saved.id);
+        const defaults=({
+          chicken:{kind:"chicken",product:"egg",color:"#fff"},
+          cow:{kind:"cow",product:"milk",color:"#a77954"},
+          sheep:{kind:"sheep",product:"wool",color:"#f0dfb8"}
+        })[saved.kind];
+        if(!animal) {
+          animal={id:saved.id,name:String(saved.name||"Hayvan"),...defaults,x:11,y:8,targetX:11,targetY:8,phase:0,speed:.23,pause:1,happiness:60,fedDay:0,ready:false};
+          animals.push(animal);
+        }
+        for(const key of ["x","y","targetX","targetY"]) {
+          if(Number.isFinite(saved[key])) animal[key]=Math.max(0,Math.min(mapSize-1,saved[key]));
+        }
+        animal.happiness=Math.max(0,Math.min(100,Number(saved.happiness)||0));
+        animal.fedDay=Number(saved.fedDay)||0;
+        animal.ready=saved.ready===true;
+      }
+    }
+    return true;
+  }
+  catch(error) {
+    console.error("Kayıt okunamadı:",error);
+    toast("Kayıt okunamadı; yeni çiftlik başlatıldı.");
+    return false;
+  }
+}
 
 const trees = [
   [2,3],[3,4],[13,3],[13,4],
@@ -310,7 +591,7 @@ function label(s,x,y,size=11) {
 
 function drawTree(x,y) {
   const p=iso(x,y);
-  const sway=Math.sin(performance.now()/900+(x+y)*.8)*1.8;
+  const sway=reducedMotion||paused?0:Math.sin(performance.now()/900+(x+y)*.8)*1.8;
   pxRect(p.x-5,p.y-34,10,36,"#76563b");
   pxRect(p.x-2,p.y-34,4,36,"#9b7450");
   pxRect(p.x-7,p.y-20,4,5,"#76563b");
@@ -392,7 +673,7 @@ function drawBuilding(b) {
 function drawAnimal(a) {
   const p=iso(a.x,a.y);
   const walking=Math.hypot(a.x-a.targetX,a.y-a.targetY)>.02 || a.pause<=0;
-  const gait=Math.sin(performance.now()/180+a.phase)*2.5;
+  const gait=reducedMotion||paused?0:Math.sin(performance.now()/180+a.phase)*2.5;
 
   pxRect(p.x-13,p.y+2,26,5,"#0003");
   const lift=walking?Math.max(0,gait*.25):0;
@@ -402,6 +683,24 @@ function drawAnimal(a) {
   pxRect(p.x+8,p.y-22-lift,4,4,"#ded9ca");
   pxRect(p.x+14,p.y-22-lift,3,5,"#ded9ca");
   pxRect(p.x+16,p.y-16-lift,3,3,"#242e2d");
+  if(a.kind==="chicken") {
+    pxRect(p.x+17,p.y-13-lift,7,3,"#e59b45");
+    pxRect(p.x+9,p.y-25-lift,4,4,"#d95d4f");
+    pxRect(p.x-5,p.y-11-lift,8,5,"#e8e1cd");
+  }
+  else if(a.kind==="cow") {
+    pxRect(p.x-9,p.y-12-lift,7,6,"#f3eee1");
+    pxRect(p.x+1,p.y-8-lift,6,5,"#f3eee1");
+    pxRect(p.x+9,p.y-21-lift,3,4,"#eee2c9");
+    pxRect(p.x+15,p.y-21-lift,3,4,"#eee2c9");
+    pxRect(p.x-1,p.y-1-lift,8,4,"#e7b5a2");
+  }
+  else {
+    pxRect(p.x-13,p.y-15-lift,5,5,"#fffaf0");
+    pxRect(p.x-5,p.y-18-lift,6,5,"#fffaf0");
+    pxRect(p.x+2,p.y-14-lift,6,5,"#fffaf0");
+    pxRect(p.x-1,p.y-9-lift,4,3,"#e0d9c5");
+  }
   pxRect(p.x-9,p.y-lift,4,9,"#4b4d45");
   pxRect(p.x+6,p.y-lift,4,9,"#4b4d45");
   pxRect(p.x-11,p.y-6-lift,3,5,"#e0d9c5");
@@ -412,8 +711,8 @@ function drawAnimal(a) {
 function drawPlayer() {
   const p=iso(player.x,player.y);
   const moving=player.moving;
-  const gait=moving?Math.sin(player.stepPhase):0;
-  const bob=moving?Math.abs(gait)*1.4:Math.sin(performance.now()/700)*.35;
+  const gait=moving&&!reducedMotion&&!paused?Math.sin(player.stepPhase):0;
+  const bob=reducedMotion||paused?0:moving?Math.abs(gait)*1.4:Math.sin(performance.now()/700)*.35;
   const actionProgress=performance.now()<player.actionUntil?Math.sin((player.actionUntil-performance.now())/180*Math.PI):0;
   const facingEast=player.facing==="east"||player.facing==="northeast"||player.facing==="southeast";
   const facingWest=player.facing==="west"||player.facing==="northwest"||player.facing==="southwest";
@@ -454,6 +753,7 @@ function drawPlayer() {
 let lastFrame=performance.now();
 
 function updateAnimals(dt) {
+  if(paused||reducedMotion) return;
   for(const animal of animals) {
     animal.phase+=dt*4;
 
@@ -497,23 +797,59 @@ function draw(now=performance.now()) {
           : (x+y)%2 ? "#8fbe83" : "#98c98b"
       );
       drawTileDetails(x,y,t.type==="tilled",now);
+      if(!plotIsUnlocked(x,y)) {
+        const tilePoint=iso(x,y);
+        polygon([
+          {x:tilePoint.x,y:tilePoint.y},
+          {x:tilePoint.x+tileW/2,y:tilePoint.y+tileH/2},
+          {x:tilePoint.x,y:tilePoint.y+tileH},
+          {x:tilePoint.x-tileW/2,y:tilePoint.y+tileH/2}
+        ],"rgba(35,55,57,.48)");
+        if(x%5===2&&y%5===2) {
+          label("🔒",tilePoint.x,tilePoint.y+21,14);
+        }
+      }
 
       const p=iso(x,y);
 
       if(t.crop) {
-        const sway=Math.sin(now/700+(x*17+y*11))*1.6*t.stage;
-        const height=5+t.stage*5;
+        const sway=reducedMotion||paused?0:Math.sin(now/700+(x*17+y*11))*1.6*t.stage;
+        const height=5+t.stage*4;
         const stemX=p.x+Math.round(sway*.15);
-        pxRect(stemX-2,p.y+20-height,4,height,"#477b48");
-        pxRect(stemX-8,p.y+16-height,8,5,"#62a84d");
-        pxRect(stemX,p.y+12-height,8,5,"#78b85a");
-        pxRect(stemX-11,p.y+20-height*.65,7,5,"#55994a");
-        pxRect(stemX+4,p.y+17-height*.55,7,5,"#55994a");
-        if(t.stage>=3) {
-          pxRect(stemX-7,p.y+7-height*.35,14,7,"#e6b85a");
-          pxRect(stemX-10,p.y+10-height*.35,5,5,"#f2cf78");
-          pxRect(stemX+5,p.y+10-height*.35,5,5,"#f2cf78");
-          pxRect(stemX-2,p.y+6-height*.35,5,5,"#fff0a0");
+        const cropColors={
+          turnip:{stem:"#477b48",leaf:"#7eb65a",produce:"#e2d4a0"},
+          wheat:{stem:"#a27b39",leaf:"#b6a34d",produce:"#e9bf59"},
+          strawberry:{stem:"#477b48",leaf:"#62a84d",produce:"#d94e54"},
+          pumpkin:{stem:"#477b48",leaf:"#568b43",produce:"#e78c3b"}
+        }[t.crop.type];
+        pxRect(stemX-2,p.y+20-height,4,height,cropColors.stem);
+        pxRect(stemX-8,p.y+16-height,8,5,cropColors.leaf);
+        pxRect(stemX,p.y+12-height,8,5,cropColors.leaf);
+        pxRect(stemX-11,p.y+20-height*.65,7,5,cropColors.leaf);
+        pxRect(stemX+4,p.y+17-height*.55,7,5,cropColors.leaf);
+        if(t.stage>=CROPS[t.crop.type].growth) {
+          if(t.crop.type==="wheat") {
+            pxRect(stemX-3,p.y+9-height,6,10,cropColors.produce);
+            pxRect(stemX-6,p.y+11-height,4,4,"#f4d77d");
+            pxRect(stemX+3,p.y+15-height,4,4,"#f4d77d");
+          }
+          else if(t.crop.type==="strawberry") {
+            pxRect(stemX-9,p.y+5-height*.45,8,8,cropColors.produce);
+            pxRect(stemX+3,p.y+7-height*.4,8,8,cropColors.produce);
+            pxRect(stemX-7,p.y+3-height*.45,4,3,"#ffe38b");
+            pxRect(stemX+5,p.y+5-height*.4,4,3,"#ffe38b");
+          }
+          else if(t.crop.type==="pumpkin") {
+            pxRect(stemX-8,p.y+6-height*.45,16,10,cropColors.produce);
+            pxRect(stemX-3,p.y+4-height*.45,6,3,"#5a8b43");
+            pxRect(stemX-12,p.y+8-height*.45,5,5,"#f4ac52");
+          }
+          else {
+            pxRect(stemX-7,p.y+7-height*.35,14,7,cropColors.produce);
+            pxRect(stemX-10,p.y+10-height*.35,5,5,"#f2cf78");
+            pxRect(stemX+5,p.y+10-height*.35,5,5,"#f2cf78");
+            pxRect(stemX-2,p.y+6-height*.35,5,5,"#fff0a0");
+          }
         }
       }
     }
@@ -537,7 +873,39 @@ function draw(now=performance.now()) {
   entities.push({depth:player.x+player.y,draw:drawPlayer});
   entities.sort((a,b)=>a.depth-b.depth).forEach(entity=>entity.draw());
 
+  if(weather==="Yağmurlu"&&!reducedMotion&&!paused) {
+    ctx.strokeStyle="#d6f1ff88";
+    ctx.lineWidth=1;
+    for(let i=0;i<36;i++) {
+      const rx=(i*83+now*.16)%W;
+      const ry=(i*47+now*.32)%H;
+      ctx.beginPath();
+      ctx.moveTo(rx,ry);
+      ctx.lineTo(rx-3,ry+9);
+      ctx.stroke();
+    }
+  }
+  updateParticles(dt);
   requestAnimationFrame(draw);
+}
+
+function burst(x,y,color="#ffe17d") {
+  if(reducedMotion) return;
+  for(let i=0;i<8;i++) particles.push({x,y,vx:(Math.random()-.5)*55,vy:-20-Math.random()*40,life:.45,color});
+}
+
+function updateParticles(dt) {
+  if(paused) return;
+  for(const particle of particles) {
+    particle.life-=dt;
+    particle.x+=particle.vx*dt;
+    particle.y+=particle.vy*dt;
+    particle.vy+=65*dt;
+    ctx.globalAlpha=Math.max(0,particle.life/.45);
+    pxRect(particle.x,particle.y,4,4,particle.color);
+  }
+  ctx.globalAlpha=1;
+  particles=particles.filter(particle=>particle.life>0);
 }
 
 function toast(s) {
@@ -551,8 +919,77 @@ function toast(s) {
 function updateUI() {
   document.getElementById("money").textContent=
     "💰 "+money.toLocaleString("tr-TR")+" TL";
-  document.getElementById("day").textContent="☀️ "+day+". Gün";
+  document.getElementById("day").textContent=`${weather==="Yağmurlu"?"🌧️":weather==="Bulutlu"?"☁️":"☀️"} ${day}. Gün · ${currentSeason()}`;
   document.getElementById("energy").textContent="⚡ "+energy;
+  document.getElementById("soundToggle").textContent=audioEnabled?"🔊 Ses":"🔇 Ses";
+  document.body.classList.toggle("reduce-motion",reducedMotion);
+}
+
+function addQuestProgress(id,amount=1) {
+  const statKey={plant:"planted",harvest:"harvested",feed:"fed",collect:"collected",sell:"sold"}[id];
+  if(statKey) dailyStats[statKey]=(dailyStats[statKey]||0)+amount;
+  for(const quest of quests) {
+    if(quest.id===id&&!quest.completed) {
+      quest.progress=Math.min(quest.target,(quest.progress||0)+amount);
+      if(quest.progress>=quest.target) {
+        quest.completed=true;
+        money+=quest.reward;
+        toast(`🎯 Görev tamamlandı: ${quest.label} (+${quest.reward} TL)`);
+      }
+    }
+  }
+}
+
+function checkAchievements() {
+  const checks=[
+    ["first-harvest",lifetime.harvested>=1,"İlk hasat"],
+    ["harvest-10",lifetime.harvested>=10,"Bereketli tarla"],
+    ["week-one",lifetime.days>=7,"Bir haftalık çiftçi"],
+    ["big-seller",lifetime.sold>=20,"Pazarın yıldızı"]
+  ];
+  for(const [id,earned,name] of checks) {
+    if(earned&&!achievements[id]) {
+      achievements[id]=true;
+      money+=250;
+      toast(`🏅 Başarım: ${name} (+250 TL)`);
+    }
+  }
+}
+
+function isGreenhouseTile(x,y) {
+  return buildings.some(building=>building.type==="greenhouse"&&Math.abs(building.x-x)<=2&&Math.abs(building.y-y)<=2);
+}
+
+function animalAtSelectedTile() {
+  return animals.find(animal=>Math.hypot(animal.x-selected.x,animal.y-selected.y)<1.1);
+}
+
+function interactAnimal(animal) {
+  if(animal.ready) {
+    if(!hasStorageSpace()) {
+      toast(`Çanta dolu (${inventoryUsed()}/${inventoryCapacity()}). Önce ürün sat veya ambarı yükselt.`);
+      return;
+    }
+    animal.ready=false;
+    stock.produce[animal.product]=(stock.produce[animal.product]||0)+1;
+    addQuestProgress("collect");
+    const point=iso(animal.x,animal.y);
+    burst(point.x,point.y-18,"#fff1a1");
+    playCue("harvest");
+    toast(`${animal.name} ürün verdi: ${productName(animal.product)}.`);
+  }
+  else if(animal.fedDay!==day&&stock.feed>0) {
+    stock.feed--;
+    animal.fedDay=day;
+    animal.happiness=Math.min(100,animal.happiness+18);
+    addQuestProgress("feed");
+    toast(`${animal.name} beslendi. Mutluluk ${animal.happiness}%.`);
+  }
+  else {
+    toast(stock.feed===0?"Yem kalmadı; pazardan yem al.":"Bu hayvan bugün zaten beslendi.");
+  }
+  updateUI();
+  saveGame();
 }
 
 function action() {
@@ -560,8 +997,24 @@ function action() {
   player.actionUntil=performance.now()+360;
   ensureAudio();
 
+  const nearbyAnimal=animalAtSelectedTile();
+  if(nearbyAnimal) {
+    interactAnimal(nearbyAnimal);
+    return;
+  }
+
   if(!t) {
     toast("Burada işlem yapılamıyor.");
+    return;
+  }
+
+  if(!plotIsUnlocked(selected.x,selected.y)) {
+    toast("Bu arazi kilitli. Menüyü açıp yeni parsel satın al.");
+    return;
+  }
+
+  if(buildings.some(building=>Math.abs(building.x-selected.x)<1.2&&Math.abs(building.y-selected.y)<1.2)) {
+    toast("Bina üzerine ekim yapılamaz.");
     return;
   }
 
@@ -570,48 +1023,363 @@ function action() {
     return;
   }
 
-  if(t.crop && t.stage>=3) {
+  if(t.crop && t.stage>=CROPS[t.crop.type].growth) {
+    const yieldCount=buildingLevel>=3?2:1;
+    if(!hasStorageSpace(yieldCount)) {
+      toast(`Çanta dolu (${inventoryUsed()}/${inventoryCapacity()}). Önce ürün sat veya ambarı yükselt.`);
+      return;
+    }
+    const crop=t.crop.type;
     t.crop=false;
     t.stage=0;
-    money+=180;
-    toast("🌾 Hasat edildi! +180 TL");
+    stock.produce[crop]=(stock.produce[crop]||0)+yieldCount;
+    energy=Math.max(0,energy-2);
+    lifetime.harvested+=yieldCount;
+    addQuestProgress("harvest",yieldCount);
+    checkAchievements();
+    burst(iso(selected.x,selected.y).x,iso(selected.x,selected.y).y-10,"#f3d16b");
+    playCue("harvest");
+    toast(`${CROPS[crop].icon} ${CROPS[crop].name} hasat edildi: +${yieldCount}.`);
   }
   else if(t.crop) {
-    toast("Bitkinin büyümesini bekle.");
+    toast(`${CROPS[t.crop.type].name} ${Math.max(0,CROPS[t.crop.type].growth-t.stage)} gün sonra hasat edilebilir.`);
   }
   else if(t.type==="grass") {
     t.type="tilled";
     energy-=5;
-    toast("🪴 Toprak hazırlandı. Tekrar işlem yaparak ek.");
+    toast("🪴 Toprak hazırlandı. Tohum seçip tekrar işlem yap.");
   }
   else {
-    t.crop=true;
+    const crop=CROPS[selectedCrop];
+    if(!crop) return;
+    if((stock.seeds[selectedCrop]||0)<1) {
+      toast(`${crop.name} tohumu yok. Menüden satın al.`);
+      updateUI();
+      return;
+    }
+    const season=currentSeason();
+    if(!crop.seasons.includes(season)&&!isGreenhouseTile(selected.x,selected.y)) {
+      toast(`${crop.name} ${season} mevsiminde yetişmez. Serada deneyebilirsin.`);
+      return;
+    }
+    stock.seeds[selectedCrop]--;
+    t.crop={type:selectedCrop};
     t.stage=1;
     energy-=5;
-    toast("🌱 Tohum ekildi!");
+    addQuestProgress("plant");
+    burst(iso(selected.x,selected.y).x,iso(selected.x,selected.y).y+7,"#91ce72");
+    playCue("plant");
+    toast(`${crop.icon} ${crop.name} tohumu ekildi.`);
   }
 
   updateUI();
+  if(document.getElementById("menuOverlay").classList.contains("open")) renderMenu();
+  saveGame();
 }
 
 document.getElementById("action").onclick=action;
 
-document.getElementById("nextDay").onclick=()=>{
+function nextDay() {
+  const previousDay=day;
   day++;
+  lifetime.days++;
   energy=100;
+  weather=["Güneşli","Güneşli","Bulutlu","Yağmurlu"][Math.floor(Math.random()*4)];
 
-  map.forEach(row=>row.forEach(t=>{
-    if(t.crop) t.stage=Math.min(3,t.stage+1);
-  }));
+  for(let y=0;y<mapSize;y++) {
+    for(let x=0;x<mapSize;x++) {
+      const tile=map[y][x];
+      if(tile.crop) {
+        const crop=CROPS[tile.crop.type];
+        if(crop.seasons.includes(currentSeason())||isGreenhouseTile(x,y)) {
+          tile.stage=Math.min(crop.growth,tile.stage+(weather==="Yağmurlu"?2:1));
+        }
+      }
+    }
+  }
 
-  toast("Yeni gün başladı! Bitkiler büyüdü.");
+  for(const animal of animals) {
+    if(animal.fedDay===previousDay) {
+      animal.happiness=Math.min(100,animal.happiness+10);
+      if(animal.happiness>=35) animal.ready=true;
+    }
+    else {
+      animal.happiness=Math.max(0,animal.happiness-12);
+    }
+  }
+  makeDailyQuests();
+  orderCompletedToday=false;
+  activeOrder=newMarketOrder();
+  checkAchievements();
+  toast(`Yeni gün başladı: ${weather}. Bitkiler ve hayvanlarını kontrol et.`);
+  if(weather==="Yağmurlu") playCue("rain");
+  else if(weather==="Güneşli") playCue("bird");
   updateUI();
-};
+  saveGame();
+}
+
+document.getElementById("nextDay").onclick=nextDay;
+
+function productName(id) {
+  return ({egg:"Yumurta",milk:"Süt",wool:"Yün"})[id]||CROPS[id]?.name||id;
+}
+
+function openMenu(tab="overview") {
+  paused=true;
+  document.getElementById("menuOverlay").classList.add("open");
+  renderMenu(tab);
+  const firstButton=document.querySelector("#menuActions button, #menuContent button");
+  firstButton?.focus();
+}
+
+function closeMenu() {
+  document.getElementById("menuOverlay").classList.remove("open");
+  paused=false;
+  welcomeSeen=true;
+  saveGame();
+  document.getElementById("menuButton").focus();
+}
+
+function card(title,description,buttonText="",actionName="",id="",badge="") {
+  const safe=value=>String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+  return `<article class="menuCard"><div><strong>${safe(title)}</strong><small>${safe(description)}</small>${badge?`<span class="statusBadge">${safe(badge)}</span>`:""}</div>${buttonText?`<button data-action="${safe(actionName)}" data-id="${safe(id)}">${safe(buttonText)}</button>`:""}</article>`;
+}
+
+function renderMenu(tab="overview") {
+  const content=document.getElementById("menuContent");
+  const actions=document.getElementById("menuActions");
+  document.getElementById("menuTitle").textContent=({
+    overview:"Çiftlik Menüsü",inventory:"Çanta ve Envanter",shop:"Çiftlik Pazarı",
+    market:"Köy Siparişleri",animals:"Hayvanlar",quests:"Görevler ve Başarımlar",
+    settings:"Ayarlar",help:"Nasıl Oynanır"
+  })[tab]||"Çiftlik Menüsü";
+  const tabs=["overview","inventory","shop","market","animals","quests","settings","help"];
+  const labels={overview:"Menü",inventory:"Çanta",shop:"Pazar",market:"Sipariş",animals:"Hayvan",quests:"Görev",settings:"Ayarlar",help:"Yardım"};
+  const tabMarkup=`<nav class="menuTabs" aria-label="Çiftlik bölümleri">${tabs.map(item=>`<button data-tab="${item}" aria-pressed="${item===tab}">${labels[item]}</button>`).join("")}</nav>`;
+
+  if(tab==="inventory") {
+    const seedCards=Object.entries(CROPS).map(([id,crop])=>card(`${crop.icon} ${crop.name} tohumu`,`Çantada ${stock.seeds[id]||0} · Mevsim: ${crop.seasons.join(", ")}`,`Ekim seç`,"set-crop",id,`Tohum ${crop.seedPrice} TL`)).join("");
+    const produceIds=[...Object.keys(CROPS),"egg","milk","wool"];
+    const produceCards=produceIds.map(id=>{
+      const count=stock.produce[id]||0;
+      const price=CROPS[id]?.sellPrice||({egg:85,milk:160,wool:210})[id];
+      return card(`${CROPS[id]?.icon||({egg:"🥚",milk:"🥛",wool:"🧶"})[id]} ${productName(id)}`,`Stokta ${count} · Birim fiyat ${price} TL`,count?`Hepsini sat`:"",count?"sell":"",id);
+    }).join("");
+    content.innerHTML=tabMarkup+`<p>Depo: <b>${inventoryUsed()}/${inventoryCapacity()}</b> · Yem: <b>${stock.feed}</b> · Seçili ekin: <b>${CROPS[selectedCrop].name}</b></p><h3>Tohumlar</h3>${seedCards}<h3>Ürünler</h3>${produceCards}`;
+  }
+  else if(tab==="shop") {
+    const seedCards=Object.entries(CROPS).map(([id,crop])=>card(`${crop.icon} ${crop.name} tohumu`,`Büyüme ${crop.growth} gün · ${crop.seasons.join(", ")}`,`${crop.seedPrice} TL al`,"buy-seed",id)).join("");
+    const nextPlot=[0,2,6].find(id=>!expandedPlots.includes(id));
+    const plotCost=nextPlot===undefined?0:3000+expandedPlots.filter(id=>[0,2,6].includes(id)).length*3500;
+    content.innerHTML=tabMarkup+`<p>Cüzdan: <b>${money.toLocaleString("tr-TR")} TL</b> · Depo seviyesi ${buildingLevel}</p><h3>Tohumlar</h3>${seedCards}
+      ${card("🌾 Hayvan yemi","Her hayvanı günde bir kez besleyebilirsin.","120 TL al","buy-feed")}
+      ${nextPlot!==undefined?card("🗺️ Yeni arazi parseli","25 ekim alanı açılır; parsel haritada kilit işaretiyle gösterilir.",`${plotCost.toLocaleString("tr-TR")} TL aç`,"buy-plot",String(nextPlot)):card("🗺️ Arazi","Tüm parseller açıldı.","Tamam")}
+      ${buildingLevel<5?card("🏚️ Ambar yükseltmesi",`Seviye ${buildingLevel+1}: depo kapasitesi +20${buildingLevel===2?" ve hasat başına ek ürün":""}.`,`${2500*buildingLevel} TL yükselt`,"upgrade"):card("🏚️ Ambar","En yüksek seviye.","Seviye 5")}`;
+  }
+  else if(tab==="market") {
+    if(!activeOrder&&!orderCompletedToday) activeOrder=newMarketOrder();
+    if(orderCompletedToday) content.innerHTML=tabMarkup+"<p>Bugünkü kasaba siparişi tamamlandı. Yarın yenisi gelecek.</p>";
+    else {
+      const crop=CROPS[activeOrder.crop];
+      const canFill=(stock.produce[activeOrder.crop]||0)>=activeOrder.quantity;
+      const reward=activeOrder.reward||Math.round(crop.sellPrice*activeOrder.quantity*1.35);
+      activeOrder.reward=reward;
+      content.innerHTML=tabMarkup+`<p>Kasaba her gün yeni bir sipariş yayınlar. Sipariş, normal satıştan daha fazla kazandırır.</p>${card(`📦 ${crop.icon} ${crop.name} siparişi`,`İstenen: ${activeOrder.quantity} · Sende: ${stock.produce[activeOrder.crop]||0} · Ödül: ${reward} TL`,canFill?"Siparişi teslim et":"Ürün bekleniyor",canFill?"fulfill-order":"", "",canFill?"Hazır":"Eksik ürün")}`;
+    }
+  }
+  else if(tab==="animals") {
+    const animalCards=animals.map(animal=>{
+      const kind=({chicken:"Tavuk",cow:"İnek",sheep:"Koyun"})[animal.kind];
+      const product=productName(animal.product);
+      const badge=animal.ready?`${product} hazır`:animal.fedDay===day?"Bugün beslendi":`Mutluluk ${animal.happiness}%`;
+      return card(`${animal.kind==="chicken"?"🐔":animal.kind==="cow"?"🐄":"🐑"} ${animal.name} · ${kind}`,`Günde bir yem tüketir. Ürün: ${product}. Mutluluk düşerse üretim durur.`,animal.ready?"Ürünü topla":animal.fedDay===day?"":`Besle · ${stock.feed} yem` ,animal.ready?"animal-collect":animal.fedDay===day?"":"animal-feed",animal.id,badge);
+    }).join("");
+    content.innerHTML=tabMarkup+`<p>Hayvanları her gün besle; ertesi gün ürünleri hazır olur. Beslenmeyen hayvanların mutluluğu düşer.</p>${animalCards}
+      ${card("🐔 Yeni tavuk","Yumurta üretir. Başlangıç maliyeti 900 TL.","900 TL al","buy-animal","chicken")}
+      ${card("🐄 Yeni inek","Süt üretir. Başlangıç maliyeti 1.800 TL.","1.800 TL al","buy-animal","cow")}
+      ${card("🐑 Yeni koyun","Yün üretir. Başlangıç maliyeti 1.500 TL.","1.500 TL al","buy-animal","sheep")}`;
+  }
+  else if(tab==="quests") {
+    const questCards=quests.map(quest=>card(quest.label,`İlerleme ${quest.progress||0}/${quest.target} · Ödül ${quest.reward} TL`,quest.completed?"Tamamlandı":"", "", "",quest.completed?"Bitti":"Günlük")).join("");
+    const earned=Object.entries(achievements).filter(([,value])=>value).map(([id])=>({ "first-harvest":"İlk hasat","harvest-10":"Bereketli tarla","week-one":"Bir haftalık çiftçi","big-seller":"Pazarın yıldızı"}[id]||id));
+    content.innerHTML=tabMarkup+`<p>Görevler her sabah yenilenir. Başarımlar kalıcıdır.</p><h3>Bugünün görevleri</h3>${questCards}<h3>Başarımlar (${earned.length}/4)</h3>${earned.length?earned.map(name=>card(`🏅 ${name}`,"Kalıcı başarım")).join(""):card("Henüz başarım yok","İlk ürününü hasat et.")}`;
+  }
+  else if(tab==="settings") {
+    content.innerHTML=tabMarkup+`
+      ${card("🔊 Ses efektleri","Adım, ekim ve hasat seslerini aç/kapat.",audioEnabled?"Kapat":"Aç","toggle-audio","",audioEnabled?"Açık":"Kapalı")}
+      ${card("🌿 Hareket azaltma","Bitki salınımı, parçacıklar ve dekoratif hareketleri azaltır.",reducedMotion?"Kapat":"Aç","toggle-motion","",reducedMotion?"Açık":"Kapalı")}
+      ${card("💾 Kayıt durumu",`Oyun bu cihazın tarayıcısına otomatik kaydedilir. Depo ${inventoryUsed()}/${inventoryCapacity()}.`,"Şimdi kaydet","save")}
+      ${card("⏸️ Duraklat","Menü açıkken oyun zaten duraklatılır.","Oyuna dön","resume")}
+      ${card("🗑️ Yeni çiftlik","Mevcut cihaz kaydını silip sıfırdan başlatır.","Yeni oyun","new-game")}`;
+  }
+  else if(tab==="help") {
+    content.innerHTML=tabMarkup+`<p><b>Hareket:</b> WASD/yön tuşları veya dokunmatik joystick. Tıklayarak hedef kareye yürü.</p>
+      <p><b>Ekin:</b> Önce toprağı işle, çantadan tohumu seç, ek ve hasat olgunlaşınca İşlem'e bas. Mevsime uygun ekinleri seç; sera tüm mevsimlerde yetiştirir.</p>
+      <p><b>Hayvan:</b> Hayvana yaklaş, kareyi seç ve İşlem'e bas veya Hayvan menüsünden besle/topla. Ertesi gün hayvan ürün verir.</p>
+      <p><b>Para:</b> Ürünleri Çanta'dan sat, pazardan tohum/yem/alana al, siparişleri tamamla. Görevler ve başarımlar ödül verir.</p>
+      <p><b>Kayıt:</b> Çiftlik otomatik olarak bu tarayıcıya kaydolur. Menüden duraklatabilir ve ayarları değiştirebilirsin.</p>`;
+  }
+  else {
+    content.innerHTML=tabMarkup+`<p>Hoş geldin! Çiftliğin kaydediliyor; istediğin zaman aynı tarayıcıdan devam edebilirsin.</p>
+      ${card("🌱 Tarlaya başla","Toprağı işle, tohum seç, ek ve ürünü hasat et.","Çanta","inventory")}
+      ${card("🛒 Tohum ve yem al","Pazar, arazi ve ambar geliştirmelerini aç.","Pazar","shop")}
+      ${card("📦 Siparişleri gör","Kasaba siparişleri ürünlerini daha yüksek fiyata alır.","Sipariş","market")}
+      ${card("🐔 Hayvanlarla ilgilen","Yem ver, mutlu tut ve ürünlerini topla.","Hayvanlar","animals")}
+      ${card("🎯 Görevlerini izle","Günlük görevler ve kalıcı başarımlar.","Görevler","quests")}`;
+  }
+  actions.innerHTML=`<button data-action="resume">Oyuna dön</button><button data-action="save">💾 Kaydet</button>`;
+}
+
+function sellProduce(id) {
+  const count=stock.produce[id]||0;
+  if(!count) return;
+  const price=CROPS[id]?.sellPrice||({egg:85,milk:160,wool:210})[id];
+  stock.produce[id]=0;
+  const earned=count*price;
+  money+=earned;
+  lifetime.sold+=count;
+  addQuestProgress("sell",count);
+  checkAchievements();
+  toast(`${productName(id)} satıldı: +${earned.toLocaleString("tr-TR")} TL.`);
+  updateUI();
+  saveGame();
+  renderMenu("inventory");
+}
+
+function purchaseSeed(id) {
+  const crop=CROPS[id];
+  if(!crop||money<crop.seedPrice) {
+    toast("Bu tohumu almak için yeterli paran yok.");
+    return;
+  }
+  if(!hasStorageSpace()) {
+    toast(`Çanta dolu (${inventoryUsed()}/${inventoryCapacity()}). Önce ürün sat veya ambarı yükselt.`);
+    return;
+  }
+  money-=crop.seedPrice;
+  stock.seeds[id]=(stock.seeds[id]||0)+1;
+  toast(`${crop.name} tohumu alındı.`);
+  updateUI();
+  saveGame();
+  renderMenu("shop");
+}
+
+function handleMenuAction(actionName,id) {
+  if(["overview","inventory","shop","market","animals","quests","settings","help"].includes(actionName)) {
+    renderMenu(actionName);
+    return;
+  }
+  if(actionName==="resume") { closeMenu(); return; }
+  if(actionName==="save") { saveGame(); toast("Çiftlik kaydedildi."); renderMenu("settings"); return; }
+  if(actionName==="set-crop"&&CROPS[id]) {
+    selectedCrop=id;
+    toast(`${CROPS[id].name} ekilecek tohum olarak seçildi.`);
+    renderMenu("inventory");
+    return;
+  }
+  if(actionName==="sell") { sellProduce(id); return; }
+  if(actionName==="buy-seed") { purchaseSeed(id); return; }
+  if(actionName==="buy-feed") {
+    if(money<120) toast("Yem almak için 120 TL gerekli.");
+    else if(!hasStorageSpace(5)) toast("Yem almak için çantada 5 boş yer olmalı.");
+    else {money-=120;stock.feed+=5;toast("5 yem alındı.");}
+    updateUI();saveGame();renderMenu("shop");return;
+  }
+  if(actionName==="buy-plot") {
+    const plotId=Number(id);
+    const cost=3000+expandedPlots.filter(item=>[0,2,6].includes(item)).length*3500;
+    if(money<cost) toast(`Yeni parsel için ${cost.toLocaleString("tr-TR")} TL gerekli.`);
+    else {money-=cost;expandedPlots.push(plotId);toast("Yeni arazi parseli açıldı!");}
+    updateUI();saveGame();renderMenu("shop");return;
+  }
+  if(actionName==="upgrade") {
+    const cost=2500*buildingLevel;
+    if(money<cost) toast(`Ambar yükseltmesi için ${cost.toLocaleString("tr-TR")} TL gerekli.`);
+    else {money-=cost;buildingLevel++;toast(`Ambar ${buildingLevel}. seviyeye yükseltildi.`);}
+    updateUI();saveGame();renderMenu("shop");return;
+  }
+  if(actionName==="fulfill-order"&&activeOrder) {
+    const count=stock.produce[activeOrder.crop]||0;
+    if(count<activeOrder.quantity) toast("Sipariş için yeterli ürün yok.");
+    else {
+      stock.produce[activeOrder.crop]-=activeOrder.quantity;
+      money+=activeOrder.reward||Math.round(CROPS[activeOrder.crop].sellPrice*activeOrder.quantity*1.35);
+      lifetime.sold+=activeOrder.quantity;
+      addQuestProgress("sell",activeOrder.quantity);
+          activeOrder=null;
+          orderCompletedToday=true;
+      checkAchievements();
+      toast("Kasaba siparişi teslim edildi!");
+      updateUI();saveGame();renderMenu("market");
+    }
+    return;
+  }
+  if(actionName==="animal-feed"||actionName==="animal-collect") {
+    const animal=animals.find(item=>item.id===id);
+    if(!animal) return;
+    selected={x:Math.round(animal.x),y:Math.round(animal.y)};
+    interactAnimal(animal);
+    renderMenu("animals");
+    return;
+  }
+  if(actionName==="buy-animal") {
+    const cost=({chicken:900,cow:1800,sheep:1500})[id];
+    if(!cost||money<cost) toast(`Bu hayvan için ${(cost||0).toLocaleString("tr-TR")} TL gerekli.`);
+    else {
+      money-=cost;
+      const count=animals.filter(animal=>animal.kind===id).length+1;
+      const details=({
+        chicken:{name:`Tavuk ${count}`,color:"#fff",product:"egg",x:10.4,y:8.1},
+        cow:{name:`İnek ${count}`,color:"#a77954",product:"milk",x:11.4,y:8.9},
+        sheep:{name:`Koyun ${count}`,color:"#f0dfb8",product:"wool",x:10.8,y:9.1}
+      })[id];
+      animals.push({id:`${id}-${Date.now()}`,kind:id,...details,targetX:details.x,targetY:details.y,phase:Math.random()*5,speed:.23,pause:1,happiness:65,fedDay:0,ready:false});
+      toast(`${details.name} çiftliğe katıldı.`);
+    }
+    updateUI();saveGame();renderMenu("animals");return;
+  }
+  if(actionName==="toggle-audio") {
+    audioEnabled=!audioEnabled;
+    if(audioEnabled) ensureAudio();
+    updateUI();saveGame();renderMenu("settings");return;
+  }
+  if(actionName==="toggle-motion") {
+    reducedMotion=!reducedMotion;
+    updateUI();saveGame();renderMenu("settings");return;
+  }
+  if(actionName==="new-game") {
+    if(!confirm("Kayıtlı çiftlik silinsin ve yeni oyun başlatılsın mı?")) return;
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      location.reload();
+    }
+    catch(error) {
+      console.error("Kayıt silinemedi:",error);
+      toast("Kayıt silinemedi. Tarayıcı depolama iznini kontrol et.");
+    }
+  }
+}
+
+document.getElementById("menuButton").addEventListener("click",()=>openMenu());
+document.getElementById("menuActions").addEventListener("click",event=>{
+  const button=event.target.closest("button[data-action]");
+  if(button) handleMenuAction(button.dataset.action,button.dataset.id);
+});
+document.getElementById("menuContent").addEventListener("click",event=>{
+  const button=event.target.closest("button");
+  if(!button) return;
+  if(button.dataset.tab) renderMenu(button.dataset.tab);
+  else if(button.dataset.action) handleMenuAction(button.dataset.action,button.dataset.id);
+});
+document.getElementById("menuOverlay").addEventListener("click",event=>{
+  if(event.target.id==="menuOverlay") closeMenu();
+});
 
 document.getElementById("soundToggle").onclick=()=>{
   audioEnabled=!audioEnabled;
   document.getElementById("soundToggle").textContent=audioEnabled?"🔊 Ses":"🔇 Ses";
   if(audioEnabled) ensureAudio();
+  saveGame();
 };
 
 function screenToTile(px,py) {
@@ -638,13 +1406,29 @@ canvas.addEventListener("pointerdown",e=>{
 });
 
 addEventListener("keydown",e=>{
+  if(e.key==="Tab"&&document.getElementById("menuOverlay").classList.contains("open")) {
+    const focusable=[...document.querySelectorAll("#menuOverlay button:not(:disabled)")];
+    if(focusable.length) {
+      const first=focusable[0],last=focusable[focusable.length-1];
+      if(e.shiftKey&&document.activeElement===first) {last.focus();e.preventDefault();}
+      else if(!e.shiftKey&&document.activeElement===last) {first.focus();e.preventDefault();}
+    }
+    return;
+  }
+  if(e.key==="Escape") {
+    if(document.getElementById("menuOverlay").classList.contains("open")) closeMenu();
+    else openMenu();
+    e.preventDefault();
+    return;
+  }
+  if(e.target instanceof HTMLElement&&["BUTTON","INPUT","SELECT","TEXTAREA"].includes(e.target.tagName)) return;
   keys[e.key.toLowerCase()]=true;
   ensureAudio();
 
   if(["ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.key))
     e.preventDefault();
 
-  if(e.key===" " || e.key==="Enter") action();
+  if((e.key===" " || e.key==="Enter")&&!e.repeat) action();
 });
 
 addEventListener("keyup",e=>{
@@ -675,10 +1459,16 @@ function setPlayerFacing(dx,dy) {
 }
 
 let lastMove=performance.now();
+let lastAutosave=performance.now();
 
 function move(now=performance.now()) {
   const dt=Math.min(.05,(now-lastMove)/1000);
   lastMove=now;
+  if(paused) {
+    player.moving=false;
+    requestAnimationFrame(move);
+    return;
+  }
   let dx=0,dy=0;
 
   if(keys.a||keys.arrowleft) dx--;
@@ -731,6 +1521,10 @@ function move(now=performance.now()) {
     player.moving=false;
   }
 
+  if(now-lastAutosave>5000) {
+    saveGame();
+    lastAutosave=now;
+  }
   requestAnimationFrame(move);
 }
 
@@ -774,7 +1568,18 @@ function resetJoy() {
   knob.style.transform="translate(0,0)";
 }
 
+const hadSavedGame=loadGame();
+if(!hadSavedGame) {
+  makeDailyQuests();
+  activeOrder=newMarketOrder();
+}
+else if(!quests.length) {
+  makeDailyQuests();
+}
+window.addEventListener("beforeunload",saveGame);
 updateUI();
+saveGame();
+if(!welcomeSeen) openMenu("overview");
 draw();
 move();
 </script>
