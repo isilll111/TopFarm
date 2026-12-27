@@ -553,7 +553,7 @@ let joystick = {x:0,y:0};
 let audioEnabled = true;
 let audioContext = null;
 let lastStepTime = 0;
-const camera = {x:0,y:0};
+let mapZoom=1;
 
 function ensureAudio() {
   if(!audioEnabled) return null;
@@ -786,8 +786,8 @@ const trees = [
 
 function iso(x,y) {
   return {
-    x:W/2+camera.x+(x-y)*tileW/2,
-    y:H*.42+camera.y+(x+y)*tileH/2
+    x:W/2+(x-y)*tileW/2*mapZoom,
+    y:H*.42+(x+y)*tileH/2*mapZoom
   };
 }
 
@@ -1906,7 +1906,7 @@ const tutorialPages=[
   {
     icon:"🧭",
     title:"Çiftliğinde gez",
-    text:"WASD veya yön tuşlarıyla yürü; telefonda sol alttaki joystick’i kullan. Haritaya dokunarak hedef belirleyebilirsin. Ağaçların, binaların ve hayvanların içinden geçemezsin."
+    text:"WASD veya yön tuşlarıyla yürü; telefonda sol alttaki joystick’i kullan. Haritaya dokunarak hedef belirleyebilirsin. İki parmakla yaklaşabilir veya uzaklaşabilirsin; harita hareket etmez. Ağaçların, binaların ve hayvanların içinden geçemezsin."
   },
   {
     icon:"🌱",
@@ -2288,30 +2288,22 @@ document.getElementById("soundToggle").onclick=()=>{
 };
 
 function screenToTile(px,py) {
-  const a=px-W/2-camera.x;
-  const b=py-H*.42-camera.y;
+  const a=px-W/2;
+  const b=py-H*.42;
 
   return {
-    x:Math.round((a/(tileW/2)+b/(tileH/2))/2),
-    y:Math.round((b/(tileH/2)-a/(tileW/2))/2)
+    x:Math.round((a/(tileW/2*mapZoom)+b/(tileH/2*mapZoom))/2),
+    y:Math.round((b/(tileH/2*mapZoom)-a/(tileW/2*mapZoom))/2)
   };
 }
 
 const mapPointers=new Map();
-let panGesture=null;
+let pinchGesture=null;
 
-function clampCamera() {
-  camera.x=Math.max(-W*.32,Math.min(W*.32,camera.x));
-  camera.y=Math.max(-H*.28,Math.min(H*.28,camera.y));
-}
-
-function pointerCentroid() {
+function pointerDistance() {
   const points=[...mapPointers.values()];
-  if(!points.length) return null;
-  return {
-    x:points.reduce((sum,point)=>sum+point.x,0)/points.length,
-    y:points.reduce((sum,point)=>sum+point.y,0)/points.length
-  };
+  if(points.length<2) return 0;
+  return Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y);
 }
 
 canvas.addEventListener("pointerdown",e=>{
@@ -2319,8 +2311,7 @@ canvas.addEventListener("pointerdown",e=>{
     mapPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
 
     if(mapPointers.size===2) {
-      const centroid=pointerCentroid();
-      panGesture={x:centroid.x,y:centroid.y,cameraX:camera.x,cameraY:camera.y};
+      pinchGesture={distance:pointerDistance(),zoom:mapZoom};
     }
   }
 
@@ -2345,27 +2336,30 @@ canvas.addEventListener("pointermove",e=>{
   if(e.pointerType==="touch"&&mapPointers.has(e.pointerId)) {
     mapPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
 
-    if(mapPointers.size===2&&panGesture) {
+    if(mapPointers.size===2&&pinchGesture) {
       e.preventDefault();
-      const centroid=pointerCentroid();
-      camera.x=panGesture.cameraX+(centroid.x-panGesture.x);
-      camera.y=panGesture.cameraY+(centroid.y-panGesture.y);
-      clampCamera();
+      const distance=pointerDistance();
+      if(pinchGesture.distance>0) {
+        mapZoom=Math.max(.65,Math.min(2.5,pinchGesture.zoom*(distance/pinchGesture.distance)));
+      }
     }
   }
 });
 
 function endMapPointer(e) {
   mapPointers.delete(e.pointerId);
-  if(mapPointers.size<2) panGesture=null;
-  if(mapPointers.size===1) {
-    const remaining=[...mapPointers.values()][0];
-    panGesture={x:remaining.x,y:remaining.y,cameraX:camera.x,cameraY:camera.y};
-  }
+  if(mapPointers.size<2) pinchGesture=null;
 }
 
 canvas.addEventListener("pointerup",endMapPointer);
 canvas.addEventListener("pointercancel",endMapPointer);
+
+canvas.addEventListener("wheel",e=>{
+  if(!e.ctrlKey) return;
+  e.preventDefault();
+  const factor=e.deltaY<0?1.08:.92;
+  mapZoom=Math.max(.65,Math.min(2.5,mapZoom*factor));
+},{passive:false});
 
 addEventListener("keydown",e=>{
   if(e.key==="Tab"&&document.getElementById("menuOverlay").classList.contains("open")) {
