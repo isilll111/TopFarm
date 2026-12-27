@@ -236,7 +236,7 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   <b>Kontroller</b><br>
   Bilgisayar: WASD / yön tuşları.<br>
   iPad: Joystick ve dokunma.<br>
-  İşlem: Toprak, ekim, hasat.
+  İşlem: Toprak, ekim, hasat, hayvan bakımı.
 </div>
 
 <div id="menuOverlay" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
@@ -297,6 +297,7 @@ let buildingLevel=1;
 let weather="Güneşli";
 let activeOrder=null;
 let orderCompletedToday=false;
+let pendingAnimalInteraction=null;
 let dailyStats={planted:0,harvested:0,fed:0,collected:0,sold:0};
 let lifetime={harvested:0,days:1,sold:0};
 let quests=[];
@@ -1035,7 +1036,44 @@ function animalAtSelectedTile() {
   return animals.find(animal=>Math.hypot(animal.x-selected.x,animal.y-selected.y)<1.1);
 }
 
+function canOccupy(x,y) {
+  if(x<.15||y<.15||x>mapSize-.15||y>mapSize-.15) return false;
+
+  for(const building of buildings) {
+    const radiusX=building.type==="greenhouse"?.9:.82;
+    const radiusY=building.type==="house"?.68:.58;
+    const dx=(x-building.x)/radiusX;
+    const dy=(y-building.y)/radiusY;
+    if(dx*dx+dy*dy<1) return false;
+  }
+
+  for(const tree of trees) {
+    if(Math.hypot(x-tree[0],y-tree[1])<.32) return false;
+  }
+
+  for(const animal of animals) {
+    if(Math.hypot(x-animal.x,y-animal.y)<.42) return false;
+  }
+
+  return true;
+}
+
 function interactAnimal(animal) {
+  const distance=Math.hypot(player.x-animal.x,player.y-animal.y);
+  if(distance>1.15) {
+    const dx=player.x-animal.x;
+    const dy=player.y-animal.y;
+    const length=distance||1;
+    player.target={
+      x:Math.max(.2,Math.min(mapSize-.2,animal.x+dx/length*.82)),
+      y:Math.max(.2,Math.min(mapSize-.2,animal.y+dy/length*.82))
+    };
+    pendingAnimalInteraction=animal.id;
+    toast(`${animal.name} yanına yaklaşıyorsun...`);
+    if(document.getElementById("menuOverlay").classList.contains("open")) closeMenu();
+    return;
+  }
+
   if(animal.ready) {
     if(!hasStorageSpace()) {
       toast(`Çanta dolu (${inventoryUsed()}/${inventoryCapacity()}). Önce ürün sat veya ambarı yükselt.`);
@@ -1287,9 +1325,9 @@ function renderMenu(tab="overview") {
       ${card("🗑️ Yeni çiftlik","Mevcut cihaz kaydını silip sıfırdan başlatır.","Yeni oyun","new-game")}`;
   }
   else if(tab==="help") {
-    content.innerHTML=tabMarkup+`<p><b>Hareket:</b> WASD/yön tuşları veya dokunmatik joystick. Tıklayarak hedef kareye yürü.</p>
+    content.innerHTML=tabMarkup+`<p><b>Hareket:</b> WASD/yön tuşları veya dokunmatik joystick. Tıklayarak hedef kareye yürü. Ağaçların, yapıların ve hayvanların içinden geçemezsin.</p>
       <p><b>Ekin:</b> Önce toprağı işle, çantadan tohumu seç, ek ve hasat olgunlaşınca İşlem'e bas. Mevsime uygun ekinleri seç; sera tüm mevsimlerde yetiştirir.</p>
-      <p><b>Hayvan:</b> Hayvana yaklaş, kareyi seç ve İşlem'e bas veya Hayvan menüsünden besle/topla. Ertesi gün hayvan ürün verir.</p>
+      <p><b>Hayvan:</b> Hayvanın olduğu yere dokunup İşlem'e basınca yanına yaklaşıp etkileşirsin. Hayvan menüsünden de besle/topla seçebilirsin; uzaktaysan karakter yanına yürür. Ertesi gün hayvan ürün verir.</p>
       <p><b>Para:</b> Ürünleri Çanta'dan sat, pazardan tohum/yem/alana al, siparişleri tamamla. Görevler ve başarımlar ödül verir.</p>
       <p><b>Kayıt:</b> Çiftlik otomatik olarak bu tarayıcıya kaydolur. Menüden duraklatabilir ve ayarları değiştirebilirsin.</p>`;
   }
@@ -1550,11 +1588,16 @@ function move(now=performance.now()) {
   if(keys.w||keys.arrowup) dy--;
   if(keys.s||keys.arrowdown) dy++;
 
-  if(dx||dy) player.target=null;
+  if(dx||dy) {
+    player.target=null;
+    pendingAnimalInteraction=null;
+  }
 
   if(!dx&&!dy&&(joystick.x||joystick.y)) {
     dx=joystick.x+joystick.y;
     dy=joystick.y-joystick.x;
+    player.target=null;
+    pendingAnimalInteraction=null;
   }
 
   if(!dx&&!dy&&player.target) {
@@ -1568,28 +1611,54 @@ function move(now=performance.now()) {
     setPlayerFacing(dx,dy);
     const speed=player.target&&length>.01?2.1:2.35;
     const step=length<.8?Math.min(length,speed*dt):speed*dt;
-    const nx=player.x+(dx/length)*step;
-    const ny=player.y+(dy/length)*step;
+    const desiredX=Math.max(.15,Math.min(mapSize-.15,player.x+(dx/length)*step));
+    const desiredY=Math.max(.15,Math.min(mapSize-.15,player.y+(dy/length)*step));
+    let nextX=player.x;
+    let nextY=player.y;
 
-    player.x=Math.max(0,Math.min(mapSize-1,
-      nx));
-    player.y=Math.max(0,Math.min(mapSize-1,
-      ny));
-    player.moving=true;
-    player.stepPhase+=speed*dt*7;
+    if(canOccupy(desiredX,player.y)) nextX=desiredX;
+    if(canOccupy(nextX,desiredY)) nextY=desiredY;
+    const moved=Math.hypot(nextX-player.x,nextY-player.y)>.0001;
 
-    if(now-lastStepTime>330) {
-      playFootstep(.8);
-      lastStepTime=now;
+    if(moved) {
+      player.x=nextX;
+      player.y=nextY;
+      player.moving=true;
+      player.stepPhase+=speed*dt*7;
+
+      if(now-lastStepTime>330) {
+        playFootstep(.8);
+        lastStepTime=now;
+      }
+
+      const p=iso(player.x,player.y);
+      const t=screenToTile(p.x,p.y);
+
+      if(t.x>=0 && t.x<mapSize && t.y>=0 && t.y<mapSize)
+        selected=t;
+
+      if(player.target&&Math.hypot(player.target.x-player.x,player.target.y-player.y)<.12) player.target=null;
+
+      if(pendingAnimalInteraction) {
+        const animal=animals.find(item=>item.id===pendingAnimalInteraction);
+        if(!animal) pendingAnimalInteraction=null;
+        else if(Math.hypot(player.x-animal.x,player.y-animal.y)<=1.15) {
+          pendingAnimalInteraction=null;
+          player.target=null;
+          interactAnimal(animal);
+        }
+      }
     }
-
-    const p=iso(player.x,player.y);
-    const t=screenToTile(p.x,p.y);
-
-    if(t.x>=0 && t.x<mapSize && t.y>=0 && t.y<mapSize)
-      selected=t;
-
-    if(player.target&&length<.12) player.target=null;
+    else {
+      player.moving=false;
+      if(player.target) {
+        player.target=null;
+        if(pendingAnimalInteraction) {
+          pendingAnimalInteraction=null;
+          toast("Yol kapalı. Hayvana başka yönden yaklaş.");
+        }
+      }
+    }
   }
   else {
     player.moving=false;

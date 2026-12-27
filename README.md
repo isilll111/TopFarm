@@ -13,3 +13,5 @@ The expanded farm loop includes automatic browser saves, seasonal crops and weat
 The field is rendered as one continuous, irregular-edged grass surface instead of bordered tile diamonds. Scattered grass, flowers, stones, and small tilled-soil patches keep the isometric gameplay grid invisible while tile selection and planting remain intact.
 
 Harvest yields vary by crop: turnips and pumpkins produce 2–3, wheat 3–5, and strawberries 2–4 items per plant. Upgrading the barn to level 3 adds one more item to each harvest. The farm menu uses a larger, scrollable layout with larger cards and controls.
+
+The player collides with farm buildings, trees, and animals instead of walking through them. Selecting an animal and using **İşlem**, or choosing feed/collect from the Animals menu, walks the player over first and performs the interaction once nearby.
