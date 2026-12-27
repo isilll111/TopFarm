@@ -17,3 +17,5 @@ Harvest yields vary by crop: turnips and pumpkins produce 2–3, wheat 3–5, an
 The player collides with farm buildings, trees, and animals instead of walking through them. Selecting an animal and using **İşlem**, or choosing feed/collect from the Animals menu, walks the player over first and performs the interaction once nearby.
 
 The in-game clock advances while the farm is open: daytime lasts about 90 seconds, followed by a dark 20-second night. Dawn starts the next day and grows seasonal crops. **Uykuya geç** begins night early; opening the pause menu stops the clock.
+
+Locked farm parcels are shown as clearly marked, dashed diamond regions with posts, large lock signs, and opening prices. Tapping or moving onto a locked parcel shows its parcel cost.
