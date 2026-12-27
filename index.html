@@ -136,32 +136,33 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 }
 #menuOverlay.open { display: flex; }
 #menuPanel {
-  width: min(560px, 100%);
-  max-height: min(82dvh, 760px);
+  width: min(820px, 100%);
+  max-height: min(90dvh, 900px);
   overflow: auto;
-  padding: 18px;
+  padding: clamp(20px, 3vw, 32px);
   border: 3px solid white;
   border-radius: 18px;
   background: #fff8e8;
   box-shadow: 0 12px 40px #173b3d66;
 }
 #menuPanel h2 { margin: 0 0 10px; }
-#menuPanel p { line-height: 1.45; }
+#menuPanel p { line-height: 1.55; font-size: 16px; }
 #menuContent {
   display: grid;
-  gap: 10px;
+  gap: 14px;
 }
 .menuCard {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 11px;
+  gap: 16px;
+  padding: 16px;
   border: 1px solid #d6dfc4;
   border-radius: 12px;
   background: #f5f2df;
 }
-.menuCard small { display: block; margin-top: 3px; color: #48665e; }
+.menuCard strong { font-size: 16px; }
+.menuCard small { display: block; margin-top: 5px; color: #48665e; font-size: 14px; line-height: 1.4; }
 .menuActions {
   display: flex;
   flex-wrap: wrap;
@@ -172,10 +173,10 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 .menuTabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
   margin: 12px 0;
 }
-.menuTabs button { padding: 8px 10px; }
+.menuTabs button { flex: 1 1 88px; padding: 11px 12px; }
 .statusBadge {
   display: inline-block;
   margin-top: 4px;
@@ -194,6 +195,16 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   #help { font-size: 10px; max-width: 128px; }
   #stick { left: 10px; bottom: 90px; width: 100px; height: 100px; }
   #knob { left: 28px; top: 28px; }
+  #menuOverlay { padding: 8px; }
+  #menuPanel { width: 100%; max-height: 92dvh; padding: 16px; border-radius: 16px; }
+  #menuPanel p { font-size: 15px; }
+  #menuContent { gap: 11px; }
+  .menuCard { gap: 9px; padding: 12px; }
+  .menuCard strong { font-size: 15px; }
+  .menuCard small { font-size: 13px; }
+  .menuCard button { max-width: 118px; padding: 9px; font-size: 12px; }
+  .menuTabs { gap: 5px; }
+  .menuTabs button { flex: 1 1 68px; padding: 9px 7px; font-size: 12px; }
 }
 </style>
 </head>
@@ -267,10 +278,10 @@ const map = Array.from({length:mapSize}, () =>
 );
 
 const CROPS = {
-  turnip:{name:"Şalgam",icon:"🥕",seedPrice:35,sellPrice:90,growth:2,seasons:["İlkbahar","Sonbahar"]},
-  wheat:{name:"Buğday",icon:"🌾",seedPrice:20,sellPrice:55,growth:2,seasons:["İlkbahar","Yaz","Sonbahar"]},
-  strawberry:{name:"Çilek",icon:"🍓",seedPrice:75,sellPrice:190,growth:3,seasons:["İlkbahar","Yaz"]},
-  pumpkin:{name:"Kabak",icon:"🎃",seedPrice:100,sellPrice:280,growth:4,seasons:["Yaz","Sonbahar"]}
+  turnip:{name:"Şalgam",icon:"🥕",seedPrice:35,sellPrice:90,growth:2,yieldMin:2,yieldMax:3,seasons:["İlkbahar","Sonbahar"]},
+  wheat:{name:"Buğday",icon:"🌾",seedPrice:20,sellPrice:55,growth:2,yieldMin:3,yieldMax:5,seasons:["İlkbahar","Yaz","Sonbahar"]},
+  strawberry:{name:"Çilek",icon:"🍓",seedPrice:75,sellPrice:190,growth:3,yieldMin:2,yieldMax:4,seasons:["İlkbahar","Yaz"]},
+  pumpkin:{name:"Kabak",icon:"🎃",seedPrice:100,sellPrice:280,growth:4,yieldMin:2,yieldMax:3,seasons:["Yaz","Sonbahar"]}
 };
 const SEASONS=["İlkbahar","Yaz","Sonbahar","Kış"];
 const STORAGE_KEY="kiyi-ciftligi-save-v2";
@@ -1084,12 +1095,15 @@ function action() {
   }
 
   if(t.crop && t.stage>=CROPS[t.crop.type].growth) {
-    const yieldCount=buildingLevel>=3?2:1;
+    const crop=t.crop.type;
+    const cropDetails=CROPS[crop];
+    const yieldCount=cropDetails.yieldMin
+      +Math.floor(Math.random()*(cropDetails.yieldMax-cropDetails.yieldMin+1))
+      +(buildingLevel>=3?1:0);
     if(!hasStorageSpace(yieldCount)) {
       toast(`Çanta dolu (${inventoryUsed()}/${inventoryCapacity()}). Önce ürün sat veya ambarı yükselt.`);
       return;
     }
-    const crop=t.crop.type;
     t.crop=false;
     t.stage=0;
     stock.produce[crop]=(stock.produce[crop]||0)+yieldCount;
@@ -1228,13 +1242,13 @@ function renderMenu(tab="overview") {
     content.innerHTML=tabMarkup+`<p>Depo: <b>${inventoryUsed()}/${inventoryCapacity()}</b> · Yem: <b>${stock.feed}</b> · Seçili ekin: <b>${CROPS[selectedCrop].name}</b></p><h3>Tohumlar</h3>${seedCards}<h3>Ürünler</h3>${produceCards}`;
   }
   else if(tab==="shop") {
-    const seedCards=Object.entries(CROPS).map(([id,crop])=>card(`${crop.icon} ${crop.name} tohumu`,`Büyüme ${crop.growth} gün · ${crop.seasons.join(", ")}`,`${crop.seedPrice} TL al`,"buy-seed",id)).join("");
+    const seedCards=Object.entries(CROPS).map(([id,crop])=>card(`${crop.icon} ${crop.name} tohumu`,`Büyüme ${crop.growth} gün · Hasat ${crop.yieldMin}-${crop.yieldMax} adet · ${crop.seasons.join(", ")}`,`${crop.seedPrice} TL al`,"buy-seed",id)).join("");
     const nextPlot=[0,2,6].find(id=>!expandedPlots.includes(id));
     const plotCost=nextPlot===undefined?0:3000+expandedPlots.filter(id=>[0,2,6].includes(id)).length*3500;
     content.innerHTML=tabMarkup+`<p>Cüzdan: <b>${money.toLocaleString("tr-TR")} TL</b> · Depo seviyesi ${buildingLevel}</p><h3>Tohumlar</h3>${seedCards}
       ${card("🌾 Hayvan yemi","Her hayvanı günde bir kez besleyebilirsin.","120 TL al","buy-feed")}
       ${nextPlot!==undefined?card("🗺️ Yeni arazi parseli","25 ekim alanı açılır; parsel haritada kilit işaretiyle gösterilir.",`${plotCost.toLocaleString("tr-TR")} TL aç`,"buy-plot",String(nextPlot)):card("🗺️ Arazi","Tüm parseller açıldı.","Tamam")}
-      ${buildingLevel<5?card("🏚️ Ambar yükseltmesi",`Seviye ${buildingLevel+1}: depo kapasitesi +20${buildingLevel===2?" ve hasat başına ek ürün":""}.`,`${2500*buildingLevel} TL yükselt`,"upgrade"):card("🏚️ Ambar","En yüksek seviye.","Seviye 5")}`;
+      ${buildingLevel<5?card("🏚️ Ambar yükseltmesi",`Seviye ${buildingLevel+1}: depo kapasitesi +20${buildingLevel===2?" ve hasat başına +1 ürün":""}.`,`${2500*buildingLevel} TL yükselt`,"upgrade"):card("🏚️ Ambar","En yüksek seviye.","Seviye 5")}`;
   }
   else if(tab==="market") {
     if(!activeOrder&&!orderCompletedToday) activeOrder=newMarketOrder();
