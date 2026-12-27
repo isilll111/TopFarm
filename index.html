@@ -216,6 +216,7 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   <div class="panel">🌊 Kıyı Çiftliği</div>
   <div class="panel" id="money">💰 10.000 TL</div>
   <div class="panel" id="day">☀️ 1. Gün</div>
+  <div class="panel" id="clock">☀️ 06:00</div>
   <div class="panel" id="energy">⚡ 100</div>
 </div>
 
@@ -229,7 +230,7 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   <button id="action">🌱 İşlem</button>
   <button id="menuButton" aria-haspopup="dialog">🎒 Menü</button>
   <button id="soundToggle" aria-label="Ses">🔊 Ses</button>
-  <button id="nextDay">🌙 Ertesi gün</button>
+  <button id="nextDay">🌙 Uykuya geç</button>
 </div>
 
 <div id="help">
@@ -285,6 +286,9 @@ const CROPS = {
 };
 const SEASONS=["İlkbahar","Yaz","Sonbahar","Kış"];
 const STORAGE_KEY="kiyi-ciftligi-save-v2";
+const DAY_LENGTH=90;
+const NIGHT_LENGTH=20;
+const DUSK_LENGTH=12;
 
 let stock={
   seeds:{turnip:5,wheat:4,strawberry:0,pumpkin:0},
@@ -320,6 +324,8 @@ const player = {
 let money = 10000;
 let energy = 100;
 let day = 1;
+let cycleTime=0;
+let lastClockUpdate=0;
 
 let selected = {x:7,y:8};
 let keys = {};
@@ -438,7 +444,7 @@ function newMarketOrder() {
 
 function saveGame() {
   const data={
-    version:2,day,money,energy,map,player:{x:player.x,y:player.y},
+    version:2,day,cycleTime,money,energy,map,player:{x:player.x,y:player.y},
     stock,selectedCrop,expandedPlots,buildingLevel,weather,activeOrder,orderCompletedToday,
     dailyStats,lifetime,quests,achievements,welcomeSeen,
     animals:animals.map(({id,kind,name,x,y,targetX,targetY,phase,pause,happiness,fedDay,ready})=>({id,kind,name,x,y,targetX,targetY,phase,pause,happiness,fedDay,ready})),
@@ -462,6 +468,7 @@ function loadGame() {
     const data=JSON.parse(raw);
     if(data?.version!==2 || !Array.isArray(data.map) || data.map.length!==mapSize) return false;
     day=Number.isInteger(data.day)&&data.day>0?data.day:1;
+    cycleTime=Number.isFinite(data.cycleTime)?Math.max(0,Math.min(DAY_LENGTH+NIGHT_LENGTH,data.cycleTime)):0;
     money=Number.isFinite(data.money)&&data.money>=0?data.money:10000;
     energy=Number.isFinite(data.energy)?Math.max(0,Math.min(100,data.energy)):100;
     for(let y=0;y<mapSize;y++) {
@@ -839,6 +846,41 @@ function drawPlayer() {
   ctx.restore();
 }
 
+function drawNightOverlay() {
+  const duskStart=DAY_LENGTH-DUSK_LENGTH;
+  if(cycleTime<=duskStart) return;
+
+  const darkness=Math.min(.72,((cycleTime-duskStart)/DUSK_LENGTH)*.72);
+  ctx.fillStyle=`rgba(8,15,37,${darkness})`;
+  ctx.fillRect(0,0,W,H);
+
+  const night=cycleTime>=DAY_LENGTH;
+  if(night) {
+    ctx.fillStyle="#fff0b8";
+    for(let i=0;i<34;i++) {
+      const x=(i*137+53)%W;
+      const y=(i*71+29)%Math.max(1,Math.floor(H*.46));
+      pxRect(x,y,i%5===0?3:2,i%5===0?3:2,"#fff0b8");
+    }
+
+    ctx.fillStyle="#fff0b8";
+    ctx.beginPath();
+    ctx.arc(W*.82,H*.18,13,0,Math.PI*2);
+    ctx.fill();
+    ctx.fillStyle="#35405d";
+    ctx.beginPath();
+    ctx.arc(W*.82+6,H*.18-4,12,0,Math.PI*2);
+    ctx.fill();
+  }
+
+  const house=iso(7,3);
+  pxRect(house.x-20,house.y-35,14,13,"#ffd36b");
+  pxRect(house.x+7,house.y-35,14,13,"#ffd36b");
+  const cafe=iso(12,11);
+  pxRect(cafe.x-22,cafe.y-18,12,12,"#ffd36b");
+  pxRect(cafe.x+10,cafe.y-18,12,12,"#ffd36b");
+}
+
 let lastFrame=performance.now();
 
 function updateAnimals(dt) {
@@ -873,6 +915,7 @@ function draw(now=performance.now()) {
   const dt=Math.min(.05,(now-lastFrame)/1000);
   lastFrame=now;
   updateAnimals(dt);
+  updateDayCycle(dt,now);
   ctx.clearRect(0,0,W,H);
   drawField();
   drawTerrainSpeckles();
@@ -958,6 +1001,7 @@ function draw(now=performance.now()) {
     }
   }
   updateParticles(dt);
+  drawNightOverlay();
   requestAnimationFrame(draw);
 }
 
@@ -995,6 +1039,24 @@ function updateUI() {
   document.getElementById("energy").textContent="⚡ "+energy;
   document.getElementById("soundToggle").textContent=audioEnabled?"🔊 Ses":"🔇 Ses";
   document.body.classList.toggle("reduce-motion",reducedMotion);
+  updateClockUI();
+}
+
+function updateClockUI() {
+  const night=cycleTime>=DAY_LENGTH;
+  const clock=document.getElementById("clock");
+  if(night) {
+    clock.textContent="🌙 Gece";
+  }
+  else {
+    const minutes=Math.floor((cycleTime/DAY_LENGTH)*14*60);
+    const hour=6+Math.floor(minutes/60);
+    const minute=minutes%60;
+    clock.textContent=`${cycleTime>=DAY_LENGTH-DUSK_LENGTH?"🌆":"☀️"} ${String(hour).padStart(2,"0")}:${String(minute).padStart(2,"0")}`;
+  }
+  const sleepButton=document.getElementById("nextDay");
+  sleepButton.textContent=night?"🌌 Gece sürüyor":"🌙 Uykuya geç";
+  sleepButton.disabled=night;
 }
 
 function addQuestProgress(id,amount=1) {
@@ -1191,9 +1253,10 @@ function action() {
 
 document.getElementById("action").onclick=action;
 
-function nextDay() {
+function advanceDay() {
   const previousDay=day;
   day++;
+  cycleTime=0;
   lifetime.days++;
   energy=100;
   weather=["Güneşli","Güneşli","Bulutlu","Yağmurlu"][Math.floor(Math.random()*4)];
@@ -1230,7 +1293,29 @@ function nextDay() {
   saveGame();
 }
 
-document.getElementById("nextDay").onclick=nextDay;
+function beginNight() {
+  if(cycleTime>=DAY_LENGTH) return;
+  cycleTime=DAY_LENGTH;
+  updateClockUI();
+  toast("Gece çöktü. Birazdan yeni gün başlayacak.");
+  saveGame();
+}
+
+function updateDayCycle(dt,now) {
+  if(!paused) {
+    cycleTime+=dt;
+    if(cycleTime>=DAY_LENGTH+NIGHT_LENGTH) {
+      advanceDay();
+    }
+  }
+
+  if(now-lastClockUpdate>350) {
+    updateClockUI();
+    lastClockUpdate=now;
+  }
+}
+
+document.getElementById("nextDay").onclick=beginNight;
 
 function productName(id) {
   return ({egg:"Yumurta",milk:"Süt",wool:"Yün"})[id]||CROPS[id]?.name||id;
@@ -1328,6 +1413,7 @@ function renderMenu(tab="overview") {
     content.innerHTML=tabMarkup+`<p><b>Hareket:</b> WASD/yön tuşları veya dokunmatik joystick. Tıklayarak hedef kareye yürü. Ağaçların, yapıların ve hayvanların içinden geçemezsin.</p>
       <p><b>Ekin:</b> Önce toprağı işle, çantadan tohumu seç, ek ve hasat olgunlaşınca İşlem'e bas. Mevsime uygun ekinleri seç; sera tüm mevsimlerde yetiştirir.</p>
       <p><b>Hayvan:</b> Hayvanın olduğu yere dokunup İşlem'e basınca yanına yaklaşıp etkileşirsin. Hayvan menüsünden de besle/topla seçebilirsin; uzaktaysan karakter yanına yürür. Ertesi gün hayvan ürün verir.</p>
+      <p><b>Gün ve gece:</b> Çiftlik açıkken gün yaklaşık 90 saniyede akşam olur. Gece karanlıkta 20 saniye sürer, sonra şafakta yeni gün başlar ve ekinler büyür. İstersen “Uykuya geç” ile geceyi başlatabilirsin. Menü açıkken zaman durur.</p>
       <p><b>Para:</b> Ürünleri Çanta'dan sat, pazardan tohum/yem/alana al, siparişleri tamamla. Görevler ve başarımlar ödül verir.</p>
       <p><b>Kayıt:</b> Çiftlik otomatik olarak bu tarayıcıya kaydolur. Menüden duraklatabilir ve ayarları değiştirebilirsin.</p>`;
   }
