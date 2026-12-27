@@ -665,8 +665,6 @@ function drawLockedParcels() {
       ctx.restore();
 
       const center=iso(column*5+2,row*5+2);
-      ctx.fillStyle="#1d4e5010";
-      ctx.fillRect(corners[3].x,corners[0].y,Math.abs(corners[1].x-corners[3].x),Math.abs(corners[2].y-corners[0].y));
 
       pxRect(center.x-26,center.y-5,52,34,"#263e3d");
       pxRect(center.x-23,center.y-2,46,28,"#d7c184");
