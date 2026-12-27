@@ -91,9 +91,9 @@ canvas {
   place-items:center;
 }
 .skyMark.moon { left:50%; top:-2px; transform:translateX(-50%); }
-.skyMark.sunrise { left:50%; top:2px; transform:translateX(-50%); }
-.skyMark.sun { right:2px; top:50%; transform:translateY(-50%); }
-.skyMark.sunset { left:50%; bottom:2px; transform:translateX(-50%); }
+.skyMark.sun { right:-2px; top:50%; transform:translateY(-50%); }
+.skyMark.noon { left:50%; bottom:-2px; transform:translateX(-50%); }
+.skyMark.evening { left:-2px; top:50%; transform:translateY(-50%); }
 .skySvg { display:block; width:100%; height:100%; overflow:visible; }
 #clockMarker {
   position:absolute;
@@ -380,9 +380,9 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   <div class="panel" id="day">☀️ 1. Gün</div>
   <div class="panel" id="clock" aria-label="Gündüz döngüsü">
     <span id="clockMarker"></span>
-    <span class="skyMark sunrise" aria-label="Gün doğumu"></span>
     <span class="skyMark sun" aria-label="Gündüz"></span>
-    <span class="skyMark sunset" aria-label="Gün batımı"></span>
+    <span class="skyMark noon" aria-label="Öğlen"></span>
+    <span class="skyMark evening" aria-label="Akşam"></span>
     <span class="skyMark moon" aria-label="Gece"></span>
     <span class="skyText" aria-hidden="true"></span>
   </div>
@@ -1513,12 +1513,24 @@ function skyMoonSvg() {
   </svg>`;
 }
 
+function skyEveningSvg() {
+  return `<svg class="skySvg" viewBox="0 0 48 48" role="img" aria-hidden="true">
+    <path d="M4 37c7-5 14-5 20-1 7-5 14-4 20 1" fill="#9b7891" opacity=".72"/>
+    <circle cx="24" cy="24" r="8" fill="#e6a05c" stroke="#9b5540" stroke-width="2"/>
+    <g fill="#fff1a4">
+      <circle cx="9" cy="12" r="1.5"/>
+      <circle cx="38" cy="10" r="1"/>
+    </g>
+    <path d="M5 40h38" stroke="#725f70" stroke-width="3" stroke-linecap="round"/>
+  </svg>`;
+}
+
 function updateClockUI() {
   const dawnStart=DAY_LENGTH+NIGHT_LENGTH-DUSK_LENGTH;
   const night=cycleTime>=DAY_LENGTH&&cycleTime<dawnStart;
-  document.querySelector(".skyMark.sunrise").innerHTML=skySunriseSvg();
   document.querySelector(".skyMark.sun").innerHTML=skySunSvg();
-  document.querySelector(".skyMark.sunset").innerHTML=skySunsetSvg();
+  document.querySelector(".skyMark.noon").innerHTML=skySunSvg();
+  document.querySelector(".skyMark.evening").innerHTML=skyEveningSvg();
   document.querySelector(".skyMark.moon").innerHTML=skyMoonSvg();
   const compassAngle=(cycleTime/(DAY_LENGTH+NIGHT_LENGTH)*360+90)%360;
   document.getElementById("clockMarker").style.transform=`rotate(${compassAngle}deg)`;
