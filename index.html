@@ -186,6 +186,8 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   background: #fff0bd;
   box-shadow: 0 0 0 2px #e3a735;
 }
+.hotbarIcon { display:inline-grid; place-items:center; }
+.hotbarIcon svg { width:26px; height:26px; display:block; }
 .hotbarSlot:disabled { opacity: .48; cursor: default; }
 .hotbarKey {
   position: absolute;
@@ -458,8 +460,8 @@ const CROPS = {
 };
 const HOTBAR_ITEMS=[
   ...Object.entries(CROPS).map(([id,crop])=>({id:`seed:${id}`,type:"seed",itemId:id,label:`${crop.name} tohumu`,icon:crop.icon})),
-  {id:"feed",type:"feed",label:"Hayvan yemi",icon:"🌾"},
-  {id:"straw",type:"straw",label:"Buğday otu (saman)",icon:"🌾"},
+  {id:"feed",type:"feed",label:"Hayvan yemi",icon:"<span class=\"hotbarIcon\"><svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><path d=\"M8 9h16l-2 17H10z\" fill=\"#d9aa5d\" stroke=\"#7a5935\" stroke-width=\"2\"/><path d=\"M11 9V6h10v3M10 16h12M12 22h8\" fill=\"none\" stroke=\"#f2d28a\" stroke-width=\"2\"/></svg></span>"},
+  {id:"straw",type:"straw",label:"Saman demeti",icon:"<span class=\"hotbarIcon\"><svg viewBox=\"0 0 32 32\" aria-hidden=\"true\"><path d=\"M5 25 14 7M12 25 18 5M20 25l7-16M8 25h18\" fill=\"none\" stroke=\"#d4ad47\" stroke-width=\"3\" stroke-linecap=\"round\"/><path d=\"M9 21c4-3 10-3 15 0l-2 6H11z\" fill=\"#a96f32\"/><path d=\"M10 21c4-2 9-2 13 0\" fill=\"none\" stroke=\"#6f502f\" stroke-width=\"2\"/></svg></span>"},
   {id:"produce:egg",type:"produce",itemId:"egg",label:"Yumurta",icon:"🥚"},
   {id:"produce:milk",type:"produce",itemId:"milk",label:"Süt",icon:"🥛"},
   {id:"produce:wool",type:"produce",itemId:"wool",label:"Yün",icon:"🧶"}
@@ -1384,6 +1386,21 @@ function burst(x,y,color="#ffe17d") {
   for(let i=0;i<8;i++) particles.push({x,y,vx:(Math.random()-.5)*55,vy:-20-Math.random()*40,life:.45,color});
 }
 
+function strawBurst(x,y,count) {
+  if(reducedMotion) return;
+  for(let i=0;i<count;i++) {
+    particles.push({
+      kind:"straw",
+      x:x+(i-(count-1)/2)*11,
+      y:y-4,
+      vx:(Math.random()-.5)*28,
+      vy:-38-Math.random()*28,
+      life:.9,
+      color:"#d4ad47"
+    });
+  }
+}
+
 function updateParticles(dt) {
   if(paused) return;
   for(const particle of particles) {
@@ -1392,7 +1409,18 @@ function updateParticles(dt) {
     particle.y+=particle.vy*dt;
     particle.vy+=65*dt;
     ctx.globalAlpha=Math.max(0,particle.life/.45);
-    pxRect(particle.x,particle.y,4,4,particle.color);
+    if(particle.kind==="straw") {
+      pxRect(particle.x-8,particle.y+2,16,7,"#9a6934");
+      pxRect(particle.x-6,particle.y-4,12,7,"#d4ad47");
+      pxRect(particle.x-10,particle.y-2,5,10,"#c49a3d");
+      pxRect(particle.x+5,particle.y-3,5,10,"#c49a3d");
+      pxRect(particle.x-5,particle.y+4,10,2,"#70502f");
+      pxRect(particle.x-3,particle.y-7,3,5,"#e4c45c");
+      pxRect(particle.x+1,particle.y-8,3,6,"#e4c45c");
+    }
+    else {
+      pxRect(particle.x,particle.y,4,4,particle.color);
+    }
   }
   ctx.globalAlpha=1;
   particles=particles.filter(particle=>particle.life>0);
@@ -1696,9 +1724,13 @@ function action() {
     lifetime.harvested+=yieldCount;
     addQuestProgress("harvest",yieldCount);
     checkAchievements();
-    burst(iso(selected.x,selected.y).x,iso(selected.x,selected.y).y-10,"#f3d16b");
+    const harvestedPoint=iso(selected.x,selected.y);
+    burst(harvestedPoint.x,harvestedPoint.y-10,"#f3d16b");
+    if(crop==="wheat") strawBurst(harvestedPoint.x+18,harvestedPoint.y-12,Math.min(3,strawCount));
     playCue("harvest");
-    toast(`${CROPS[crop].icon} ${CROPS[crop].name} hasat edildi: +${yieldCount}.`);
+    toast(crop==="wheat"
+      ?`${CROPS[crop].icon} ${CROPS[crop].name} hasat edildi: +${yieldCount}, saman: +${strawCount}.`
+      :`${CROPS[crop].icon} ${CROPS[crop].name} hasat edildi: +${yieldCount}.`);
   }
   else if(t.crop) {
     toast(`${CROPS[t.crop.type].name} ${Math.max(0,CROPS[t.crop.type].growth-t.stage)} gün sonra hasat edilebilir.`);
@@ -1944,7 +1976,7 @@ function renderMenu(tab="overview") {
       const price=CROPS[id]?.sellPrice||({egg:85,milk:160,wool:210})[id];
       return card(`${CROPS[id]?.icon||({egg:"🥚",milk:"🥛",wool:"🧶"})[id]} ${productName(id)}`,`Stokta ${count} · Birim fiyat ${price} TL`,count?`Hepsini sat`:"",count?"sell":"",id);
     }).join("");
-    content.innerHTML=tabMarkup+`<p>Depo: <b>${inventoryUsed()}/${inventoryCapacity()}</b> · Yem: <b>${stock.feed}</b> · Saman: <b>${stock.straw||0}</b> · Seçili ekin: <b>${CROPS[selectedCrop].name}</b></p><h3>Tohumlar</h3>${seedCards}<h3>Ürünler</h3>${produceCards}${card("🌾 Buğday otu","Buğday hasadında çıkan saman; hayvanları beslemek için kullanılabilir.","","", "",`${stock.straw||0} adet`)}`;
+    content.innerHTML=tabMarkup+`<p>Depo: <b>${inventoryUsed()}/${inventoryCapacity()}</b> · Yem: <b>${stock.feed}</b> · Saman: <b>${stock.straw||0}</b> · Seçili ekin: <b>${CROPS[selectedCrop].name}</b></p><h3>Tohumlar</h3>${seedCards}<h3>Ürünler</h3>${produceCards}${card("Saman demeti","Buğday hasadında çıkan demetler; hayvanları beslemek için kullanılabilir.","","", "",`${stock.straw||0} adet`)}`;
   }
   else if(tab==="shop") {
     const seedCards=Object.entries(CROPS).map(([id,crop])=>card(`${crop.icon} ${crop.name} tohumu`,`Büyüme ${crop.growth} gün · Hasat ${crop.yieldMin}-${crop.yieldMax} adet · ${crop.seasons.join(", ")}`,`${crop.seedPrice} TL al`,"buy-seed",id)).join("");
