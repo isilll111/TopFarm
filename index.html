@@ -1526,8 +1526,8 @@ function updateClockUI() {
     :270+(cycleTime-DAY_LENGTH)/NIGHT_LENGTH*90;
   document.getElementById("clockMarker").style.transform=`rotate(${compassAngle}deg)`;
   const sleepButton=document.getElementById("nextDay");
-  sleepButton.textContent=night?"🌌 Gece sürüyor":"🌙 Uykuya geç";
-  sleepButton.disabled=night;
+  sleepButton.textContent=night?"🌙 Uykuya geç":"🌌 Geceyi bekle";
+  sleepButton.disabled=!night||nightBlackRemaining>0;
 }
 
 function addQuestProgress(id,amount=1) {
@@ -1776,20 +1776,25 @@ function advanceDay() {
 }
 
 function beginNight() {
-  if(cycleTime>=DAY_LENGTH) return;
-  cycleTime=DAY_LENGTH;
+  const dawnStart=DAY_LENGTH+NIGHT_LENGTH-DUSK_LENGTH;
+  if(cycleTime<DAY_LENGTH||cycleTime>=dawnStart||nightBlackRemaining>0) return;
+  cycleTime=dawnStart;
   nightBlackRemaining=3.5;
   updateClockUI();
-  toast("Gece çöktü. Birazdan yeni gün başlayacak.");
+  toast("Uyudun. Gün doğumuyla uyanacaksın.");
   saveGame();
 }
 
 function updateDayCycle(dt,now) {
   if(!paused) {
-    if(nightBlackRemaining>0) nightBlackRemaining=Math.max(0,nightBlackRemaining-dt);
-    cycleTime+=dt;
-    if(cycleTime>=DAY_LENGTH+NIGHT_LENGTH) {
-      advanceDay();
+    if(nightBlackRemaining>0) {
+      nightBlackRemaining=Math.max(0,nightBlackRemaining-dt);
+    }
+    else {
+      cycleTime+=dt;
+      if(cycleTime>=DAY_LENGTH+NIGHT_LENGTH) {
+        advanceDay();
+      }
     }
   }
 
@@ -1983,7 +1988,7 @@ function renderMenu(tab="overview") {
     content.innerHTML=tabMarkup+`<p><b>Hareket:</b> WASD/yön tuşları veya dokunmatik joystick. Tıklayarak hedef kareye yürü. Ağaçların, yapıların ve hayvanların içinden geçemezsin.</p>
       <p><b>Ekin:</b> Önce toprağı işle, çantadan tohumu seç, ek ve hasat olgunlaşınca İşlem'e bas. Mevsime uygun ekinleri seç; sera tüm mevsimlerde yetiştirir.</p>
       <p><b>Hayvan:</b> Hayvanın olduğu yere dokunup İşlem'e basınca yanına yaklaşıp etkileşirsin. Hayvan menüsünden de besle/topla seçebilirsin; uzaktaysan karakter yanına yürür. Ertesi gün hayvan ürün verir.</p>
-      <p><b>Gün ve gece:</b> Çiftlik açıkken gün yaklaşık 90 saniyede akşam olur. Gece karanlıkta 20 saniye sürer, sonra şafakta yeni gün başlar ve ekinler büyür. İstersen “Uykuya geç” ile geceyi başlatabilirsin. Menü açıkken zaman durur.</p>
+      <p><b>Gün ve gece:</b> Çiftlik açıkken gün yaklaşık 90 saniyede akşam olur. Ay simgeleri göründüğünde “Uykuya geç” ile şafağı başlatabilirsin; güneş doğarken uyanırsın. Uyuyana kadar gece, ardından gün doğumu ve yeni gün kendiliğinden gelir. Menü açıkken zaman durur.</p>
       <p><b>Para:</b> Ürünleri Çanta'dan sat, pazardan tohum/yem/alana al, siparişleri tamamla. Görevler ve başarımlar ödül verir.</p>
       <p><b>Kayıt:</b> Çiftlik otomatik olarak bu tarayıcıya kaydolur. Menüden duraklatabilir ve ayarları değiştirebilirsin.</p>`;
   }
