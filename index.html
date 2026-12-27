@@ -309,6 +309,21 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   margin-top: 10px;
 }
 .characterCreator p { grid-column: 1/-1; margin: 0; }
+.characterGender {
+  grid-column: 1/-1;
+  display:flex;
+  gap:8px;
+}
+.characterGender button {
+  flex:1;
+  min-height:44px;
+  display:flex;
+  flex-direction:row;
+  justify-content:center;
+  align-items:center;
+  gap:7px;
+  font-size:16px;
+}
 .characterCreator button {
   display: grid;
   place-items: center;
@@ -322,6 +337,15 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   border-color: #e3a735;
   background: #fff0bd;
   box-shadow: 0 0 0 2px #e3a735;
+}
+.characterCreator .characterGender button {
+  display:flex;
+  flex-direction:row;
+  justify-content:center;
+  align-items:center;
+  gap:7px;
+  min-height:44px;
+  font-size:16px;
 }
 .characterCreator small { font-size: 11px; }
 #help { z-index: 1; }
@@ -1078,8 +1102,8 @@ function drawPlayer() {
   const styles={
     classic:{shirt:"#3f7182",trim:"#76a2aa",hair:"female"===player.gender?"#8a5a3c":"#6b4a32",skin:"#e2b184"},
     ranger:{shirt:"#6d7e52",trim:"#98a86b",hair:"female"===player.gender?"#b26d45":"#3f342c",skin:"#dba77a"},
-    farmer:{shirt:"#9b7048",trim:"#d1b17a",hair:"#d0ad78",skin:"#efbd8c"},
-    adventure:{shirt:"#7a5b91",trim:"#b59ac5",hair:"#4b3a3a",skin:"#c99570"}
+    farmer:{shirt:"#9b7048",trim:"#d1b17a",hair:"female"===player.gender?"#d0ad78":"#7a5a38",skin:"#efbd8c"},
+    adventure:{shirt:"#7a5b91",trim:"#b59ac5",hair:"female"===player.gender?"#4b3a3a":"#2e2a28",skin:"#c99570"}
   };
   const style=styles[player.style]||styles.classic;
 
@@ -1104,6 +1128,13 @@ function drawPlayer() {
   pxRect(-6,-24,12,5,style.skin);
   pxRect(-9,-23,18,4,style.hair);
   pxRect(-10,-20,20,3,style.hair);
+  if(player.gender==="female") {
+    pxRect(-10,-18,3,8,style.hair);
+    pxRect(7,-18,3,8,style.hair);
+  }
+  else {
+    pxRect(-6,-14,12,3,style.hair);
+  }
   pxRect(horizontal>0?5:horizontal<0?-7:-3,-20,3,3,"#4a3428");
   pxRect(horizontal>0?7:horizontal<0?-5:-1,-17,2,2,"#4a3428");
   pxRect(-10,-9+actionProgress*5,5,12-actionProgress*3,"#d99d66");
@@ -1808,18 +1839,52 @@ const tutorialPages=[
   }
 ];
 
+function characterPortraitSvg(style,gender) {
+  const female=gender==="female";
+  const skin=({classic:"#e2b184",ranger:"#dba77a",farmer:"#efbd8c",adventure:"#c99570"})[style]||"#e2b184";
+  const shirt=({classic:"#3f7182",ranger:"#6d7e52",farmer:"#9b7048",adventure:"#7a5b91"})[style]||"#3f7182";
+  const trim=({classic:"#76a2aa",ranger:"#98a86b",farmer:"#d1b17a",adventure:"#b59ac5"})[style]||"#76a2aa";
+  const hair=({classic:"#8a5a3c",ranger:"#b26d45",farmer:"#d0ad78",adventure:"#4b3a3a"})[style]||"#8a5a3c";
+  const maleHair=style==="ranger"?"#3f342c":style==="classic"?"#6b4a32":hair;
+  const hat=style==="farmer"
+    ?`<path d="M13 16h38l-5 7H18z" fill="#d6b76f" stroke="#7d6541" stroke-width="2"/><rect x="24" y="10" width="16" height="9" rx="3" fill="#caa85e" stroke="#7d6541" stroke-width="2"/>`
+    :style==="ranger"
+      ?`<path d="M17 17c3-10 15-12 22-4l4 7H17z" fill="#7f8e5d" stroke="#46533a" stroke-width="2"/><path d="M14 20h28" stroke="#46533a" stroke-width="3"/>`
+      :style==="adventure"
+        ?`<path d="M18 15l10-7 10 7v5H18z" fill="#9a7ab1" stroke="#584668" stroke-width="2"/><path d="M15 18h30" stroke="#584668" stroke-width="3"/>`
+        :`<path d="M18 15c3-7 17-7 20 0v5H18z" fill="${hair}" stroke="#5d3f31" stroke-width="2"/>`;
+  const locks=female
+    ?`<rect x="14" y="19" width="7" height="20" rx="3" fill="${hair}"/><rect x="35" y="19" width="7" height="20" rx="3" fill="${hair}"/>`
+    :`<rect x="17" y="24" width="22" height="7" rx="3" fill="${maleHair}"/>`;
+  return `<svg class="characterPortrait" viewBox="0 0 56 56" role="img" aria-label="${female?"Kadın":"Erkek"} karakter" style="width:56px;height:56px">
+    <rect x="11" y="43" width="34" height="8" rx="4" fill="#9b8f74" opacity=".45"/>
+    ${hat}
+    ${locks}
+    <rect x="17" y="17" width="22" height="25" rx="7" fill="${skin}" stroke="#704f3d" stroke-width="1.5"/>
+    <rect x="15" y="39" width="26" height="13" rx="5" fill="${shirt}" stroke="#4d4f48" stroke-width="1.5"/>
+    <rect x="23" y="41" width="10" height="11" fill="${trim}"/>
+    <circle cx="23" cy="29" r="1.5" fill="#3f332b"/>
+    <circle cx="33" cy="29" r="1.5" fill="#3f332b"/>
+    <path d="M24 35c3 2 6 2 9 0" fill="none" stroke="#835d4d" stroke-width="1.5" stroke-linecap="round"/>
+  </svg>`;
+}
+
 function renderTutorial() {
   const page=tutorialPages[tutorialStep];
   document.getElementById("menuTitle").textContent="Çiftlik Rehberi";
   const creator=tutorialStep===0?`
     <div class="characterCreator" aria-label="Karakter seçimi">
       <p><b>Karakterini seç</b> — Adın: <b>Toprak</b></p>
+      <div class="characterGender">
+        <button type="button" data-character-gender="female" aria-pressed="${player.gender==="female"}" title="Kadın karakter">${characterPortraitSvg("classic","female")}<b>Kadın</b></button>
+        <button type="button" data-character-gender="male" aria-pressed="${player.gender==="male"}" title="Erkek karakter">${characterPortraitSvg("classic","male")}<b>Erkek</b></button>
+      </div>
       ${[
-        ["classic","👩🏻","Klasik kadın"],
-        ["ranger","👩🏽","Ranger kadın"],
-        ["farmer","👨🏻","Klasik erkek"],
-        ["adventure","👨🏽","Maceracı"]
-      ].map(([style,icon,label])=>`<button type="button" data-character="${style}" aria-pressed="${player.style===style}" title="${label}">${icon}<small>${label}</small></button>`).join("")}
+        ["classic","Klasik"],
+        ["ranger","Ranger"],
+        ["farmer","Çiftçi"],
+        ["adventure","Maceracı"]
+      ].map(([style,label])=>`<button type="button" data-character="${style}" aria-pressed="${player.style===style}" title="${label}">${characterPortraitSvg(style,player.gender)}<small>${label}</small></button>`).join("")}
     </div>`:"";
   document.getElementById("menuContent").innerHTML=`
     <p><b>${page.icon} Adım ${tutorialStep+1} / ${tutorialPages.length}: ${page.title}</b></p>
@@ -1895,7 +1960,7 @@ function renderMenu(tab="overview") {
   }
   else if(tab==="settings") {
     content.innerHTML=tabMarkup+`
-      ${card("👤 Karakter · Toprak",`Görünüm: ${({classic:"Klasik kadın",ranger:"Ranger kadın",farmer:"Klasik erkek",adventure:"Maceracı"})[player.style]||"Klasik"}.`,"Karakter seç","character")}
+      ${card("👤 Karakter · Toprak",`Görünüm: ${player.gender==="male"?"Erkek":"Kadın"} · ${({classic:"Klasik",ranger:"Ranger",farmer:"Çiftçi",adventure:"Maceracı"})[player.style]||"Klasik"}.`,"Karakter seç","character")}
       ${card("🔊 Ses efektleri","Adım, ekim ve hasat seslerini aç/kapat.",audioEnabled?"Kapat":"Aç","toggle-audio","",audioEnabled?"Açık":"Kapalı")}
       ${card("🌿 Hareket azaltma","Bitki salınımı, parçacıklar ve dekoratif hareketleri azaltır.",reducedMotion?"Kapat":"Aç","toggle-motion","",reducedMotion?"Açık":"Kapalı")}
       ${card("💾 Kayıt durumu",`Oyun bu cihazın tarayıcısına otomatik kaydedilir. Depo ${inventoryUsed()}/${inventoryCapacity()}.`,"Şimdi kaydet","save")}
@@ -2091,9 +2156,14 @@ document.getElementById("menuActions").addEventListener("click",event=>{
 document.getElementById("menuContent").addEventListener("click",event=>{
   const button=event.target.closest("button");
   if(!button) return;
+  if(button.dataset.characterGender) {
+    player.gender=button.dataset.characterGender==="male"?"male":"female";
+    saveGame();
+    renderTutorial();
+    return;
+  }
   if(button.dataset.character) {
     player.style=button.dataset.character;
-    player.gender=["farmer","adventure"].includes(player.style)?"male":"female";
     saveGame();
     renderTutorial();
     return;
