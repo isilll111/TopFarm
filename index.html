@@ -182,43 +182,6 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   font-weight: bold;
   pointer-events: none;
 }
-#help {
-  position: fixed;
-  top: 112px;
-  right: 10px;
-  width: min(290px, calc(100vw - 20px));
-  display: none;
-  z-index: 20;
-  padding: 12px 14px;
-  border: 2px solid #fff;
-  border-radius: 14px;
-  background: #fff8e8f2;
-  box-shadow: 0 5px 16px #315b5938;
-  color: #254b50;
-  font-size: 12px;
-  line-height: 1.55;
-  pointer-events: auto;
-}
-#help.open { display: block; }
-#helpToggle {
-  position: fixed;
-  top: 112px;
-  right: 10px;
-  z-index: 21;
-  width: 42px;
-  height: 42px;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  background: #fff8e8;
-  color: #315b50;
-  box-shadow: 0 3px 8px #315b5930;
-  font-size: 21px;
-  font-weight: bold;
-  cursor: pointer;
-}
-#helpToggle[aria-expanded="true"] {
-  background: #ffe083;
-}
 #hotbar {
   position: fixed;
   left: 50%;
@@ -409,7 +372,6 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   font-size:16px;
 }
 .characterCreator small { font-size: 11px; }
-#help { z-index: 20; }
 #buttons { z-index: 2; }
 @media(max-width:600px) {
   #ui { right: 7px; left: 7px; top: 7px; gap: 4px; }
@@ -426,8 +388,6 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   #buttons button { padding: 8px 10px; font-size: 12px; }
   #hotbar { bottom: 8px; gap: 4px; padding: 5px; }
   .hotbarSlot { flex-basis: 42px; width: 42px; height: 44px; min-height: 44px; }
-  #help { top: 96px; right: 8px; max-width: 250px; font-size: 11px; }
-  #helpToggle { top: 96px; right: 8px; width:38px; height:38px; font-size:18px; }
   #stick { left: 10px; bottom: 90px; width: 100px; height: 100px; }
   #knob { left: 28px; top: 28px; }
   #menuOverlay { padding: 8px; }
@@ -481,15 +441,6 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   <button id="menuButton" aria-haspopup="dialog">🎒 Menü</button>
   <button id="soundToggle" aria-label="Ses">🔊 Ses</button>
   <button id="nextDay">🌙 Uykuya geç</button>
-</div>
-
-<button id="helpToggle" type="button" aria-label="İpuçlarını aç" aria-expanded="false" aria-controls="help">❔</button>
-<div id="help">
-  <b>Kontroller</b><br>
-  Bilgisayar: WASD / yön tuşları.<br>
-  Envanter: 1–9 tuşları veya slota dokun.<br>
-  iPad: Joystick ve dokunma.<br>
-  İşlem: Toprak, ekim, hasat, hayvan bakımı.
 </div>
 
 <div id="menuOverlay" role="dialog" aria-modal="true" aria-labelledby="menuTitle">
@@ -2296,26 +2247,6 @@ document.addEventListener("keydown",event=>{
     statusWidget.classList.remove("open");
     statusToggle.setAttribute("aria-expanded","false");
     statusToggle.focus();
-  }
-});
-const helpToggle=document.getElementById("helpToggle");
-const helpPopup=document.getElementById("help");
-helpToggle.addEventListener("click",()=>{
-  const open=helpPopup.classList.toggle("open");
-  helpToggle.setAttribute("aria-expanded",open?"true":"false");
-  helpToggle.setAttribute("aria-label",open?"İpuçlarını kapat":"İpuçlarını aç");
-});
-document.addEventListener("pointerdown",event=>{
-  if(helpPopup.classList.contains("open")&&!helpPopup.contains(event.target)&&event.target!==helpToggle){
-    helpPopup.classList.remove("open");
-    helpToggle.setAttribute("aria-expanded","false");
-  }
-});
-document.addEventListener("keydown",event=>{
-  if(event.key==="Escape"&&helpPopup.classList.contains("open")){
-    helpPopup.classList.remove("open");
-    helpToggle.setAttribute("aria-expanded","false");
-    helpToggle.focus();
   }
 });
 document.getElementById("hotbar").addEventListener("click",event=>{
