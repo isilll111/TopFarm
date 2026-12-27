@@ -18,6 +18,8 @@ The player collides with farm buildings, trees, and animals instead of walking t
 
 The in-game clock advances while the farm is open: daytime lasts about 90 seconds, followed by a dark 20-second night. Dawn starts the next day and grows seasonal crops. **Uykuya geç** begins night early; opening the pause menu stops the clock.
 
+The circular sky compass at the top follows the day from sunrise through morning, noon, sunset, night and dawn. Sleeping begins with a short fully dark screen, then a warm orange sunrise before the next day starts.
+
 The farm is presented as an irregular island surrounded by water. Wheat harvests add both wheat and straw to the backpack; straw and purchased feed can both be used to feed animals. A fixed-name Toprak character can be customized in the opening guide or settings. Inventory controls remain in the backpack, while settings and help are separated from its inventory tabs.
 
 Locked farm parcels are shown as clearly marked, dashed diamond regions with posts, large lock signs, and opening prices. Tapping or moving onto a locked parcel shows its parcel cost.
