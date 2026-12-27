@@ -468,7 +468,7 @@ const SEASONS=["İlkbahar","Yaz","Sonbahar","Kış"];
 const STORAGE_KEY="kiyi-ciftligi-save-v2";
 const DAY_LENGTH=90;
 const NIGHT_LENGTH=20;
-const DUSK_LENGTH=12;
+const DUSK_LENGTH=18;
 const DAWN_LENGTH=6;
 
 let stock={
@@ -1179,12 +1179,12 @@ function drawNightOverlay() {
   }
   const dawnStart=DAY_LENGTH+NIGHT_LENGTH-DAWN_LENGTH;
 
-  if(cycleTime>DAY_LENGTH-DUSK_LENGTH&&cycleTime<DAY_LENGTH) {
+  if(cycleTime>DAY_LENGTH-DUSK_LENGTH&&cycleTime<=DAY_LENGTH) {
     const sunset=Math.min(1,(cycleTime-duskStart)/DUSK_LENGTH);
     const sunsetEase=sunset*sunset*(3-2*sunset);
-    ctx.fillStyle=`rgba(96,48,82,${.18*sunsetEase})`;
+    ctx.fillStyle=`rgba(96,48,82,${.14*sunsetEase})`;
     ctx.fillRect(0,0,W,H);
-    ctx.fillStyle=`rgba(255,140,70,${.34*sunsetEase})`;
+    ctx.fillStyle=`rgba(255,140,70,${.28*sunsetEase})`;
     ctx.fillRect(0,Math.floor(H*.38),W,Math.ceil(H*.62));
   }
 
@@ -1215,7 +1215,11 @@ function drawNightOverlay() {
   }
 
   let celestialAlpha=0;
-  if(cycleTime>=DAY_LENGTH&&cycleTime<dawnStart) {
+  if(cycleTime>=duskStart&&cycleTime<DAY_LENGTH) {
+    const moonProgress=Math.max(0,Math.min(1,(cycleTime-duskStart)/DUSK_LENGTH));
+    celestialAlpha=moonProgress*moonProgress*(3-2*moonProgress);
+  }
+  else if(cycleTime>=DAY_LENGTH&&cycleTime<dawnStart) {
     celestialAlpha=1;
   }
   else if(cycleTime>=dawnStart&&cycleTime<DAY_LENGTH+NIGHT_LENGTH) {
