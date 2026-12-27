@@ -787,8 +787,8 @@ const trees = [
 
 function iso(x,y) {
   return {
-    x:W/2+camera.x+(x-y)*tileW/2*mapZoom,
-    y:H*.42+camera.y+(x+y)*tileH/2*mapZoom
+    x:W/2+(x-y)*tileW/2,
+    y:H*.42+(x+y)*tileH/2
   };
 }
 
@@ -1324,6 +1324,10 @@ function draw(now=performance.now()) {
   updateAnimals(dt);
   updateDayCycle(dt,now);
   ctx.clearRect(0,0,W,H);
+  ctx.save();
+  ctx.translate(W/2+camera.x,H*.42+camera.y);
+  ctx.scale(mapZoom,mapZoom);
+  ctx.translate(-W/2,-H*.42);
   drawField();
   drawTerrainSpeckles();
 
@@ -1408,6 +1412,7 @@ function draw(now=performance.now()) {
     }
   }
   updateParticles(dt);
+  ctx.restore();
   drawNightOverlay();
   requestAnimationFrame(draw);
 }
@@ -2289,12 +2294,14 @@ document.getElementById("soundToggle").onclick=()=>{
 };
 
 function screenToTile(px,py) {
-  const a=px-W/2-camera.x;
-  const b=py-H*.42-camera.y;
+  const worldX=W/2+(px-W/2-camera.x)/mapZoom;
+  const worldY=H*.42+(py-H*.42-camera.y)/mapZoom;
+  const a=worldX-W/2;
+  const b=worldY-H*.42;
 
   return {
-    x:Math.round((a/(tileW/2*mapZoom)+b/(tileH/2*mapZoom))/2),
-    y:Math.round((b/(tileH/2*mapZoom)-a/(tileW/2*mapZoom))/2)
+    x:Math.round((a/(tileW/2)+b/(tileH/2))/2),
+    y:Math.round((b/(tileH/2)-a/(tileW/2))/2)
   };
 }
 
