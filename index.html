@@ -348,7 +348,6 @@ const CROPS = {
 const HOTBAR_ITEMS=[
   ...Object.entries(CROPS).map(([id,crop])=>({id:`seed:${id}`,type:"seed",itemId:id,label:`${crop.name} tohumu`,icon:crop.icon})),
   {id:"feed",type:"feed",label:"Hayvan yemi",icon:"🌾"},
-  ...Object.entries(CROPS).map(([id,crop])=>({id:`produce:${id}`,type:"produce",itemId:id,label:crop.name,icon:crop.icon})),
   {id:"produce:egg",type:"produce",itemId:"egg",label:"Yumurta",icon:"🥚"},
   {id:"produce:milk",type:"produce",itemId:"milk",label:"Süt",icon:"🥛"},
   {id:"produce:wool",type:"produce",itemId:"wool",label:"Yün",icon:"🧶"}
@@ -1167,14 +1166,27 @@ function hotbarItemCount(item) {
   return 0;
 }
 
+function occupiedHotbarItems() {
+  return HOTBAR_ITEMS.filter(item=>hotbarItemCount(item)>0);
+}
+
 function renderHotbar() {
   const hotbar=document.getElementById("hotbar");
   const focusedIndex=document.activeElement?.dataset.hotbarIndex;
-  hotbar.innerHTML=HOTBAR_ITEMS.map((item,index)=>{
+  const occupied=occupiedHotbarItems();
+  const slots=[];
+  for(let index=0;index<9;index++) {
+    slots.push(occupied[index]||null);
+  }
+  hotbar.innerHTML=slots.map((item,index)=>{
+    if(!item) {
+      return `<button class="hotbarSlot" type="button" data-hotbar-index="${index}" aria-label="${index+1}. boş slot" aria-pressed="false" disabled>
+        <span class="hotbarKey">${index+1}</span>
+      </button>`;
+    }
     const count=hotbarItemCount(item);
-    const empty=count<=0;
     const shortcut=index<9?`<span class="hotbarKey">${index+1}</span>`:"";
-    return `<button class="hotbarSlot" type="button" data-hotbar-index="${index}" aria-label="${item.label}, ${count} adet${empty?", boş slot":""}" aria-pressed="${selectedHotbarItem===item.id}" title="${item.label} · ${count}"${empty?" disabled":""}>
+    return `<button class="hotbarSlot" type="button" data-hotbar-index="${index}" aria-label="${item.label}, ${count} adet" aria-pressed="${selectedHotbarItem===item.id}" title="${item.label} · ${count}">
       ${shortcut}<span aria-hidden="true">${item.icon}</span><span class="hotbarCount">${count}</span>
     </button>`;
   }).join("");
@@ -1182,7 +1194,7 @@ function renderHotbar() {
 }
 
 function selectHotbarSlot(index) {
-  const item=HOTBAR_ITEMS[index];
+  const item=occupiedHotbarItems()[index];
   if(!item||hotbarItemCount(item)<=0) return;
   selectedHotbarItem=item.id;
   if(item.type==="seed") selectedCrop=item.itemId;
@@ -1518,7 +1530,7 @@ const tutorialPages=[
   {
     icon:"🌱",
     title:"Ekin yetiştir",
-    text:"Boş bir arazi seçip İşlem’e basarak toprağı sür. Alttaki envanterden tohuma dokun veya 1–4 tuşlarıyla seç; sürülmüş toprağa tekrar İşlem yaparak ek. Birkaç oyun günü bekle, olgunlaşınca İşlem’le hasat et. Her bitki en az 2 ürün verir."
+    text:"Boş bir arazi seçip İşlem’e basarak toprağı sür. Alttaki envanterden tohuma dokun veya 1–9 tuşlarıyla seç; sürülmüş toprağa tekrar İşlem yaparak ek. Birkaç oyun günü bekle, olgunlaşınca İşlem’le hasat et. Her bitki en az 2 ürün verir."
   },
   {
     icon:"🐔",

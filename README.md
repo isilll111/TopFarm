@@ -2,7 +2,7 @@
 
 Kıyı Çiftliği is a single-page farming game built with HTML Canvas.
 
-Open `index.html` in a browser to play. Use WASD or the arrow keys to move, click or tap a tile to select it, and choose **İşlem** to prepare soil, plant, or harvest. The inventory hotbar at the bottom shows seed, feed, and produce counts; press **1–9** or tap a slot to select an item (seeds are used for planting). Use **Uykuya geç** to begin the night and advance to the next day.
+Open `index.html` in a browser to play. Use WASD or the arrow keys to move, click or tap a tile to select it, and choose **İşlem** to prepare soil, plant, or harvest. The 9-slot inventory hotbar at the bottom shows only items currently in the backpack, followed by empty slots; duplicate crop produce types are not shown. Press **1–9** or tap a slot to select an item (seeds are used for planting). Use **Uykuya geç** to begin the night and advance to the next day.
 
 The isometric scene includes 8-direction character movement, animated walking and idle poses, generated footstep audio, drifting and walking animals, wind-swaying trees and crops, and depth-sorted map entities.
 
