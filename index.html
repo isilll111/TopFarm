@@ -308,6 +308,7 @@ let quests=[];
 let achievements={};
 let paused=false;
 let welcomeSeen=false;
+let tutorialStep=0;
 let reducedMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches||false;
 let particles=[];
 
@@ -1378,7 +1379,8 @@ function productName(id) {
 function openMenu(tab="overview") {
   paused=true;
   document.getElementById("menuOverlay").classList.add("open");
-  renderMenu(tab);
+  if(tab==="tutorial") renderTutorial();
+  else renderMenu(tab);
   const firstButton=document.querySelector("#menuActions button, #menuContent button");
   firstButton?.focus();
 }
@@ -1394,6 +1396,45 @@ function closeMenu() {
 function card(title,description,buttonText="",actionName="",id="",badge="") {
   const safe=value=>String(value).replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
   return `<article class="menuCard"><div><strong>${safe(title)}</strong><small>${safe(description)}</small>${badge?`<span class="statusBadge">${safe(badge)}</span>`:""}</div>${buttonText?`<button data-action="${safe(actionName)}" data-id="${safe(id)}">${safe(buttonText)}</button>`:""}</article>`;
+}
+
+const tutorialPages=[
+  {
+    icon:"🧭",
+    title:"Çiftliğinde gez",
+    text:"WASD veya yön tuşlarıyla yürü; telefonda sol alttaki joystick’i kullan. Haritaya dokunarak hedef belirleyebilirsin. Ağaçların, binaların ve hayvanların içinden geçemezsin."
+  },
+  {
+    icon:"🌱",
+    title:"Ekin yetiştir",
+    text:"Boş bir arazi seçip İşlem’e basarak toprağı sür. Çanta’dan bir tohum seç, sürülmüş toprağa tekrar İşlem yaparak ek. Birkaç oyun günü bekle, olgunlaşınca İşlem’le hasat et. Her bitki en az 2 ürün verir."
+  },
+  {
+    icon:"🐔",
+    title:"Hayvanlarına bak",
+    text:"Hayvan menüsünden bir hayvanı besle veya ürününü topla. Uzakta olsan bile karakter yanına yürür. Hayvanları düzenli beslemek mutluluklarını ve üretimlerini korur."
+  },
+  {
+    icon:"🛒",
+    title:"Çiftliğini büyüt",
+    text:"Ürünlerini Çanta’dan sat; Pazar’dan tohum, yem ve yeni arazi al. Günlük siparişleri ve görevleri tamamlayarak para kazan. Zaman kendi ilerler: gündüzden sonra kısa bir gece olur, şafakta ekinler büyür. Oyun bu cihazda otomatik kaydedilir."
+  }
+];
+
+function renderTutorial() {
+  const page=tutorialPages[tutorialStep];
+  document.getElementById("menuTitle").textContent="Çiftlik Rehberi";
+  document.getElementById("menuContent").innerHTML=`
+    <p><b>${page.icon} Adım ${tutorialStep+1} / ${tutorialPages.length}: ${page.title}</b></p>
+    <p>${page.text}</p>
+    <div class="statusBadge" aria-live="polite">${tutorialPages.map((_,index)=>index===tutorialStep?"●":"○").join(" ")}</div>`;
+  const back=tutorialStep>0?`<button data-action="tutorial-prev">← Geri</button>`:"";
+  const forward=tutorialStep<tutorialPages.length-1
+    ?`<button data-action="tutorial-next">İleri →</button>`
+    :`<button data-action="tutorial-finish">Çiftliğe başla 🌱</button>`;
+  document.getElementById("menuActions").innerHTML=`
+    ${back}${forward}
+    <button data-action="tutorial-skip">Rehberi atla</button>`;
 }
 
 function renderMenu(tab="overview") {
@@ -1473,6 +1514,7 @@ function renderMenu(tab="overview") {
   }
   else {
     content.innerHTML=tabMarkup+`<p>Hoş geldin! Çiftliğin kaydediliyor; istediğin zaman aynı tarayıcıdan devam edebilirsin.</p>
+      ${card("📖 Oyunu tanı","Hareket, ekim, hayvan bakımı ve çiftliği büyütmeyi kısa rehberle öğren.","Rehberi başlat","tutorial")}
       ${card("🌱 Tarlaya başla","Toprağı işle, tohum seç, ek ve ürünü hasat et.","Çanta","inventory")}
       ${card("🛒 Tohum ve yem al","Pazar, arazi ve ambar geliştirmelerini aç.","Pazar","shop")}
       ${card("📦 Siparişleri gör","Kasaba siparişleri ürünlerini daha yüksek fiyata alır.","Sipariş","market")}
@@ -1517,6 +1559,25 @@ function purchaseSeed(id) {
 }
 
 function handleMenuAction(actionName,id) {
+  if(actionName==="tutorial") {
+    tutorialStep=0;
+    renderTutorial();
+    return;
+  }
+  if(actionName==="tutorial-prev") {
+    tutorialStep=Math.max(0,tutorialStep-1);
+    renderTutorial();
+    return;
+  }
+  if(actionName==="tutorial-next") {
+    tutorialStep=Math.min(tutorialPages.length-1,tutorialStep+1);
+    renderTutorial();
+    return;
+  }
+  if(actionName==="tutorial-finish"||actionName==="tutorial-skip") {
+    closeMenu();
+    return;
+  }
   if(["overview","inventory","shop","market","animals","quests","settings","help"].includes(actionName)) {
     renderMenu(actionName);
     return;
@@ -1867,7 +1928,7 @@ else if(!quests.length) {
 window.addEventListener("beforeunload",saveGame);
 updateUI();
 saveGame();
-if(!welcomeSeen) openMenu("overview");
+if(!welcomeSeen) openMenu("tutorial");
 draw();
 move();
 </script>
