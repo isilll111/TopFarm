@@ -469,6 +469,7 @@ const STORAGE_KEY="kiyi-ciftligi-save-v2";
 const DAY_LENGTH=90;
 const NIGHT_LENGTH=20;
 const DUSK_LENGTH=12;
+const DAWN_LENGTH=8;
 
 let stock={
   seeds:{turnip:5,wheat:4,strawberry:0,pumpkin:0},
@@ -834,10 +835,10 @@ function drawDaySun() {
 }
 
 function drawSunriseBehindIsland() {
-  const dawnStart=DAY_LENGTH+NIGHT_LENGTH-DUSK_LENGTH;
+  const dawnStart=DAY_LENGTH+NIGHT_LENGTH-DAWN_LENGTH;
   if(cycleTime<dawnStart||cycleTime>=DAY_LENGTH+NIGHT_LENGTH) return;
 
-  const rawProgress=Math.max(0,Math.min(1,(cycleTime-dawnStart)/DUSK_LENGTH));
+  const rawProgress=Math.max(0,Math.min(1,(cycleTime-dawnStart)/DAWN_LENGTH));
   const progress=rawProgress*rawProgress*(3-2*rawProgress);
   const sunX=seasonalSunriseX();
   const horizonY=H*.42+6;
@@ -1176,23 +1177,26 @@ function drawNightOverlay() {
     ctx.fillRect(0,0,W,H);
     return;
   }
-  const dawnStart=DAY_LENGTH+NIGHT_LENGTH-DUSK_LENGTH;
+  const dawnStart=DAY_LENGTH+NIGHT_LENGTH-DAWN_LENGTH;
 
   if(cycleTime>DAY_LENGTH-DUSK_LENGTH&&cycleTime<DAY_LENGTH) {
     const sunset=Math.min(1,(cycleTime-duskStart)/DUSK_LENGTH);
-    ctx.fillStyle=`rgba(96,48,82,${.18*sunset})`;
+    const sunsetEase=sunset*sunset*(3-2*sunset);
+    ctx.fillStyle=`rgba(96,48,82,${.18*sunsetEase})`;
     ctx.fillRect(0,0,W,H);
-    ctx.fillStyle=`rgba(255,140,70,${.34*sunset})`;
+    ctx.fillStyle=`rgba(255,140,70,${.34*sunsetEase})`;
     ctx.fillRect(0,Math.floor(H*.38),W,Math.ceil(H*.62));
   }
 
   let darkness=0;
   let sunriseWarmth=0;
   if(cycleTime>=DAY_LENGTH&&cycleTime<dawnStart) {
-    darkness=Math.min(.72,(cycleTime-DAY_LENGTH)/(dawnStart-DAY_LENGTH)*.72);
+    const nightProgress=Math.max(0,Math.min(1,(cycleTime-DAY_LENGTH)/(dawnStart-DAY_LENGTH)));
+    const nightEase=nightProgress*nightProgress*(3-2*nightProgress);
+    darkness=.72*nightEase;
   }
   else if(cycleTime>=dawnStart) {
-    const rawProgress=Math.max(0,Math.min(1,(cycleTime-dawnStart)/DUSK_LENGTH));
+    const rawProgress=Math.max(0,Math.min(1,(cycleTime-dawnStart)/DAWN_LENGTH));
     const dawnProgress=rawProgress*rawProgress*(3-2*rawProgress);
     darkness=.72*(1-dawnProgress);
     sunriseWarmth=Math.sin(dawnProgress*Math.PI)*.62;
@@ -1215,7 +1219,7 @@ function drawNightOverlay() {
     celestialAlpha=1;
   }
   else if(cycleTime>=dawnStart&&cycleTime<DAY_LENGTH+NIGHT_LENGTH) {
-    const dawnProgress=Math.max(0,Math.min(1,(cycleTime-dawnStart)/DUSK_LENGTH));
+    const dawnProgress=Math.max(0,Math.min(1,(cycleTime-dawnStart)/DAWN_LENGTH));
     celestialAlpha=1-dawnProgress*dawnProgress*(3-2*dawnProgress);
   }
   if(celestialAlpha>0) {
@@ -1515,7 +1519,7 @@ function skyEveningSvg() {
 }
 
 function updateClockUI() {
-  const dawnStart=DAY_LENGTH+NIGHT_LENGTH-DUSK_LENGTH;
+  const dawnStart=DAY_LENGTH+NIGHT_LENGTH-DAWN_LENGTH;
   const night=cycleTime>=DAY_LENGTH&&cycleTime<dawnStart;
   document.querySelector(".skyMark.sun").innerHTML=skySunSvg();
   document.querySelector(".skyMark.noon").innerHTML=skySunSvg();
@@ -1776,7 +1780,7 @@ function advanceDay() {
 }
 
 function beginNight() {
-  const dawnStart=DAY_LENGTH+NIGHT_LENGTH-DUSK_LENGTH;
+  const dawnStart=DAY_LENGTH+NIGHT_LENGTH-DAWN_LENGTH;
   if(cycleTime<DAY_LENGTH||cycleTime>=dawnStart||nightBlackRemaining>0) return;
   cycleTime=dawnStart;
   nightBlackRemaining=3.5;
