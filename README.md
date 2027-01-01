@@ -2,7 +2,7 @@
 
 Kıyı Çiftliği is a single-page farming game built with HTML Canvas.
 
-Open `index.html` in a browser to play. Use WASD or the arrow keys to move, click or tap a tile to select it, and choose **İşlem** to prepare soil, plant, or harvest. The 9-slot inventory hotbar at the bottom shows only items currently in the backpack, followed by empty slots; duplicate crop produce types are not shown. Press **1–9** or tap a slot to select an item (seeds are used for planting). Use **Uykuya geç** to begin the night and advance to the next day.
+Run `python3 -m http.server 8000` in the project directory and open `http://localhost:8000` to play. Use WASD or the arrow keys to move; click or tap a tile to select it and walk there. Choose **İşlem** to prepare soil, plant, or harvest. The 9-slot inventory hotbar at the bottom shows only items currently in the backpack, followed by empty slots; duplicate crop produce types are not shown. Press **1–9** or tap a slot to select an item (seeds are used for planting). Use **Uykuya geç** to begin the night and advance to the next day.
 
 The isometric scene includes 8-direction character movement, animated walking and idle poses, generated footstep audio, drifting and walking animals, wind-swaying trees and crops, and depth-sorted map entities.
 
@@ -23,3 +23,7 @@ The circular sky compass at the top follows the day from sunrise through morning
 The farm is presented as an irregular island surrounded by water. Wheat harvests add both wheat and straw to the backpack; straw and purchased feed can both be used to feed animals. A fixed-name Toprak character can be customized in the opening guide or settings. Inventory controls remain in the backpack, while settings and help are separated from its inventory tabs.
 
 Locked farm parcels are shown as clearly marked, dashed diamond regions with posts, large lock signs, and opening prices. Tapping or moving onto a locked parcel shows its parcel cost.
+
+The game code is split between `index.html`, `styles.css`, `game.js`, and reusable logic in `src/game-logic.js`. Saves are versioned and backed up in the browser; saves from a newer game version are kept read-only rather than overwritten. Animal purchases have a 12-animal limit and use an open pasture spot.
+
+Run `npm test` to execute the logic tests (Node.js 18 or newer).
